@@ -134,7 +134,6 @@ uv run prek install            # Install the git pre-commit hook
 | `ci.yml` | Push/PR to `main`, manual | `autofix` job (PRs from this repo, not Dependabot): runs `lint-fix`, commits any changes to the PR branch through the GitHub API (a verified commit), and dispatches CI on that commit; fork PRs get the diff in the `lint` job log instead. `lint` job (3.12): `test-lint-check`, `test-type`, `api-types-check`, non-blocking `test-audit`. `test` job (matrix 3.12–3.15): `test-pytest` |
 | `publish.yml` | Push of a `v*` tag (`release-tag`) | Check the tag is on `main` and matches the version, build, publish to PyPI via OIDC trusted publishing |
 | `api-specs.yml` | Weekly (Monday) and manual | `uv run poe api-specs-check`: fails when Bunny's published specs differ from `docs/apis/`; then run `api-specs` locally |
-| `dependabot-auto-merge.yml` | Dependabot PRs | Auto-merge direct dev dependency updates that are not semver-major (`dependabot/fetch-metadata`); everything else needs manual review |
 
 All actions are pinned to commit SHAs. `jactionlint` (a prek hook) checks the workflows with its `default` profile; `.github/jactionlint.yaml` keeps the Dependabot cooldown at 3 days to match `[tool.uv] exclude-newer`. To update the pins: `jactionlint update --diff --freeze`, then `--apply`.
 
@@ -144,10 +143,10 @@ These live in GitHub's settings, not in the repo; this list is the record. Check
 
 | Setting | Value |
 |---|---|
-| Rulesets: `main` | No deletion or force push; signed commits; changes through a PR (no approval needed); required checks `lint` and `test (3.12)`–`test (3.15)` from GitHub Actions. Admins may bypass on a PR only |
+| Rulesets: `main` | No deletion or force push; signed commits; changes through a PR (no approval needed); required checks `lint` and `test (3.12)`–`test (3.15)` from GitHub Actions; updates restricted, so only the owner (admin bypass, through a PR) can merge. Dependabot PRs are merged by hand |
 | Rulesets: `release tags` | `refs/tags/v*` can't be created, moved or deleted except by an admin, so a workflow token can't publish a release |
 | Environment `pypi` | Deploys only from `v*` tags |
-| Actions | Only GitHub-owned actions plus `astral-sh/setup-uv`, `jdx/mise-action`, `pypa/gh-action-pypi-publish`, `dependabot/fetch-metadata`; every action must be pinned to a full commit SHA; workflow token read-only by default and may not approve PRs; outside contributors' runs need approval |
+| Actions | Only GitHub-owned actions plus `astral-sh/setup-uv`, `jdx/mise-action`, `pypa/gh-action-pypi-publish`, every action must be pinned to a full commit SHA; workflow token read-only by default and may not approve PRs; outside contributors' runs need approval |
 | Code security | Secret scanning with push protection, Dependabot alerts and security updates, CodeQL default setup (`actions`, `python`), private vulnerability reporting ([SECURITY.md](../SECURITY.md)) |
 
 Adding a third-party action means adding it to the allowed list (`actions/permissions/selected-actions`) as well as pinning it. Renaming a CI job means updating the `main` ruleset's required checks.
