@@ -1,0 +1,36 @@
+name: API specs drift
+
+on:
+  schedule:
+    # Monday 04:00 America/Denver is 11:00 UTC in winter (MST) and 10:00 UTC in summer (MDT);
+    # cron is UTC only, so this runs at 04:00 or 05:00 local.
+    - cron: "0 11 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  api-specs-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv run poe install-deps
+
+      # Exits 1 when Bunny's published OpenAPI specs differ from docs/apis/
+      - name: Check Bunny API specs for drift
+        run: uv run poe api-specs-check

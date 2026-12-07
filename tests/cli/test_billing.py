@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from bunny_cdn_sdk._exceptions import BunnyAuthenticationError
 from bunny_cdn_sdk.cli import app
 
@@ -63,7 +65,7 @@ def test_billing_json_output(runner) -> None:
     assert result.exit_code == 0
     parsed = json.loads(result.output)
     assert isinstance(parsed, dict)
-    assert parsed["Balance"] == 12.34
+    assert parsed["Balance"] == pytest.approx(12.34)
 
 
 def test_billing_missing_auth(runner) -> None:

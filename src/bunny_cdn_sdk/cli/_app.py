@@ -291,7 +291,7 @@ def stats_cmd(
         rows.sort(key=lambda r: _stats_sort_key(r, sort_by))
 
         # Map enum value to actual column name with newlines
-        _highlight_map = {
+        highlight_map = {
             _StatSort.Name: "Name",
             _StatSort.RequestsServed: "Requests\n(K)",
             _StatSort.BandwidthUsed: "Bandwidth\nUsed (GB)",
@@ -299,7 +299,7 @@ def stats_cmd(
             _StatSort.CacheHitRate: "Cache\nHit\nRate (%)",
             _StatSort.Error: "Error\n(%)",
         }
-        highlight = _highlight_map[sort_by]
+        highlight = highlight_map[sort_by]
 
         # Compute totals from raw numeric values
         total_req = sum(r.get("_requests", 0) or 0 for r in rows)

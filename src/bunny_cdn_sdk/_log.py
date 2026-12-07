@@ -38,7 +38,7 @@ _stdlib_logger = logging.getLogger("bunny_cdn_sdk")
 
 def redact(value: Any, name: str = "") -> Any:
     """Return ``value`` with secret-named fields and query parameters replaced by ``***``."""
-    if name and _SECRET_NAME.search(name) and value not in (None, ""):
+    if name and _SECRET_NAME.search(name) and value not in {None, ""}:
         return REDACTED
     if isinstance(value, dict):
         return {k: redact(v, str(k)) for k, v in value.items()}

@@ -5,24 +5,41 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false  # never cancel a release in flight
+
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: pypi
     permissions:
       id-token: write  # required for OIDC trusted publishing
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # full history so the main-ancestry check works
+          persist-credentials: false
+
+      - name: Require the tag commit to be on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
 
       # setup-uv's default skips caching on tag pushes, avoiding cache poisoning of releases
       - name: Set up uv and Python
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           python-version: "3.12"
+
+      - name: Require the tag to match the package version
+        run: test "v$(uv version --short)" = "$GITHUB_REF_NAME"
 
       - name: Build distribution
         run: uv build
 
       - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

@@ -2,5 +2,7 @@
 python.uv_venv_auto = "create|source"
 
 [tools]
-prek = "latest"
-uv = "latest"
+# The prek jactionlint hook runs this; CI installs it with jdx/mise-action.
+jactionlint = "2.7.0"
+# prek is a uv dev dependency (`uv run prek`), so mise does not install it.
+uv = "0.13.13"

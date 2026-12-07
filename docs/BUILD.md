@@ -11,16 +11,19 @@ This project uses **layered tooling** with clear responsibilities:
 
 ```bash
 uv run poe install-deps   # Install all dev dependencies and optional extras (incl. CLI)
-uv run poe test-all       # Run all CI checks: lint + type + pytest
+uv run poe test-all       # Run all checks: lint (auto-fix) + type + pytest
 ```
 
 ## Architecture
 
 ```
-GitHub Actions  →  uv run poe test-all  →  ┬─→ test-lint   (ruff check --fix, ruff format, prek)
-                                            ├─→ test-type   (ty)
-                                            └─→ test-pytest (pytest, 80% coverage gate)
+ci.yml  lint job (Python 3.12)        →  test-lint-check (ruff check, ruff format --check, prek)
+                                      →  test-type       (ty)
+                                      →  api-types-check (generated models are current)
+ci.yml  test job (Python 3.12–3.15)   →  test-pytest     (pytest, 80% coverage gate)
 ```
+
+`uv run poe test-ci` runs the same four tasks in one go locally.
 
 ## Available poe Tasks
 
@@ -34,11 +37,13 @@ uv run poe install-deps   # uv sync --all-groups --all-extras
 ### Checks
 ```bash
 uv run poe test-lint      # ruff check --fix + ruff format on src/ tests/, then prek on all files
+uv run poe test-lint-check  # check-only: ruff check + ruff format --check, then prek; fails instead of fixing
 uv run poe test-type      # ty check src/
 uv run poe test-audit     # uv audit: known vulnerabilities in uv.lock (also a prek hook; CI skips the hook and runs this as a non-blocking step)
 uv run poe test-pytest    # pytest in parallel, fails under 80% coverage
 uv run poe test-cov       # pytest + HTML coverage report in htmlcov/
-uv run poe test-all       # test-lint → test-type → test-pytest (what CI runs)
+uv run poe test-all       # test-lint → test-type → test-pytest (run before finishing a change)
+uv run poe test-ci        # test-lint-check → test-type → test-pytest (what CI runs)
 ```
 
 ### Live smoke tests
@@ -72,13 +77,16 @@ uv run poe version-minor  # (or patch/major) — required first
 uv run poe release
 ```
 
-`release` runs `test-all`, commits the version bump, tags `vX.Y.Z`, builds, pushes the branch **and the tag**, and opens a PR to `main`.
-Pushing a `v*` tag triggers `publish.yml`, which publishes to PyPI immediately — before the PR is reviewed or merged.
-To publish only after merge, bump and commit normally, then tag `main` after merging:
+After the release PR is merged:
 
 ```bash
-git tag vX.Y.Z && git push origin vX.Y.Z
+git switch main && git pull
+uv run poe release-tag    # tag vX.Y.Z on main and push it: this publishes to PyPI
 ```
+
+`release` runs `test-all`, commits the version bump, pushes the branch and opens a PR to `main`. It does not tag.
+`release-tag` refuses unless you are on `main` with a clean tree, `HEAD` equals `origin/main`, and the tag does not exist yet. It then pushes `vX.Y.Z`, which triggers `publish.yml`.
+`publish.yml` also refuses a tag whose commit is not on `main` or whose name does not match the version in `pyproject.toml`.
 
 ### API specs
 ```bash
@@ -98,13 +106,13 @@ Bunny often leaves `info.version` unchanged when a spec changes, so compare hash
 
 Configuration is in `.pre-commit-config.yaml` (pre-commit format, so Dependabot bumps hook `rev`s weekly after a 3-day cooldown; local hooks are skipped).
 
-**Code Quality (ruff):** `ruff --fix`, `ruff-format`
+**Code Quality (ruff):** `ruff check --fix`, `ruff format`. Local hooks that run `uv run ruff`, so the version is the one in `uv.lock`
 
 **File Validation:** `check-json`, `check-toml`, `check-yaml`, `check-xml`, `check-vcs-permalinks`, `check-symlinks`, `destroyed-symlinks`, `mixed-line-ending` (LF)
 
 **Security / Safety:** `detect-private-key`, `check-merge-conflict`, `no-commit-to-branch` (blocks direct commits to `main`), `uv-audit` (`uv audit --locked` when `uv.lock`/`pyproject.toml` change; needs network, and uv's audit command is still experimental)
 
-**GitHub config:** `check-dependabot`, `check-github-workflows`
+**GitHub config:** `check-dependabot`, `check-github-workflows` (schemas), `jactionlint` (workflow lint; `default` profile, config in `.github/jactionlint.yaml`). jactionlint must be on PATH: it is pinned in `.mise.toml` (`mise install`), and CI installs it with `jdx/mise-action`
 
 ```bash
 uv run prek run                # Staged files only (what git hooks run)
@@ -119,9 +127,12 @@ uv run prek install            # Install the git pre-commit hook
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
-| `ci.yml` | Push/PR to `main` | `uv run poe install-deps` + `uv run poe test-all` (matrix: Python 3.12–3.15) |
-| `publish.yml` | Push of a `v*` tag | Build and publish to PyPI via OIDC trusted publishing |
-| `dependabot-auto-merge.yml` | Dependabot PRs | Auto-merge dev dependency updates (`chore(deps-dev)`); production deps, GitHub Actions (`ci`) and prek hook (`chore(hooks)`) updates need manual review |
+| `ci.yml` | Push/PR to `main` | `lint` job (3.12): `test-lint-check`, `test-type`, `api-types-check`, non-blocking `test-audit`. `test` job (matrix 3.12–3.15): `test-pytest` |
+| `publish.yml` | Push of a `v*` tag (`release-tag`) | Check the tag is on `main` and matches the version, build, publish to PyPI via OIDC trusted publishing |
+| `api-specs.yml` | Weekly (Monday) and manual | `uv run poe api-specs-check`: fails when Bunny's published specs differ from `docs/apis/`; then run `api-specs` locally |
+| `dependabot-auto-merge.yml` | Dependabot PRs | Auto-merge direct dev dependency updates that are not semver-major (`dependabot/fetch-metadata`); everything else needs manual review |
+
+All actions are pinned to commit SHAs. `jactionlint` (a prek hook) checks the workflows with its `default` profile; `.github/jactionlint.yaml` keeps the Dependabot cooldown at 3 days to match `[tool.uv] exclude-newer`. To update the pins: `jactionlint update --diff --freeze`, then `--apply`.
 
 ## Coverage Reports
 

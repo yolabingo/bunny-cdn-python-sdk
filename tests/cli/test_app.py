@@ -43,7 +43,7 @@ def test_help_contains_bunny(runner) -> None:
 def test_no_args_shows_help(runner) -> None:
     # no_args_is_help=True — Typer shows help and exits 2 in CliRunner context
     result = runner.invoke(app, [])
-    assert result.exit_code in (0, 2)
+    assert result.exit_code in {0, 2}
     assert "usage" in result.output.lower() or "bunny" in result.output.lower()
 
 
@@ -184,7 +184,7 @@ def test_output_result_plain_mode(capsys) -> None:
 
 
 def test_cell_none_returns_empty_string() -> None:
-    assert _cell(None) == ""
+    assert not _cell(None)
 
 
 def test_cell_dict_formats_key_value() -> None:
