@@ -88,6 +88,7 @@ git switch main && git pull
 uv run poe release-tag    # tag vX.Y.Z on main and push it: this publishes to PyPI
 ```
 
+Run `release` on a release branch, not `main`: the prek hook blocks commits to `main`, and only the repo owner can merge to `main` or push `v*` tags.
 `release` runs `test-all`, commits the version bump, pushes the branch and opens a PR to `main`. It does not tag.
 `release-tag` refuses unless you are on `main` with a clean tree, `HEAD` equals `origin/main`, and the tag does not exist yet. It then pushes `vX.Y.Z`, which triggers `publish.yml`.
 `publish.yml` also refuses a tag whose commit is not on `main` or whose name does not match the version in `pyproject.toml`.
@@ -101,7 +102,7 @@ uv run poe api-types-check   # Exit 1 if the generated models are out of date
 ```
 
 `tools/fetch_api_specs.py` finds the specs listed in Bunny's docs index (https://bunny.net/docs/_llms/api-reference.txt), so new APIs are picked up automatically. Specs Bunny publishes but leaves out of the index (currently the Partner Portal spec) are listed in `EXTRA_URLS`.
-Specs are saved as gzipped, pretty-printed JSON (`docs/apis/<name>.json.gz`, about 110 KB total instead of 1.3 MB). Gzip is written with `mtime=0`, so the same content always produces the same bytes.
+Specs are saved as gzipped, pretty-printed JSON (`docs/apis/<name>.json.gz`, about 140 KB total instead of 1.6 MB). Gzip is written with `mtime=0`, so the same content always produces the same bytes.
 `docs/apis/manifest.json` (uncompressed) records each spec's source URL, `info.version`, path count and a SHA-256 of the key-sorted JSON. A spec file is rewritten only when that hash changes.
 For readable `git diff` output on the `.gz` files, run once per clone: `git config diff.gzip.textconv "gzip -dc"`.
 Bunny often leaves `info.version` unchanged when a spec changes, so compare hashes rather than versions; use `git diff docs/apis/` to see what changed.

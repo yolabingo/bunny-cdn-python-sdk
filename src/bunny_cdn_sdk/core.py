@@ -10,12 +10,19 @@ from bunny_cdn_sdk._client import _BaseClient
 from bunny_cdn_sdk._pagination import pagination_iterator
 from bunny_cdn_sdk.models.core import (
     AddDnsRecordModel,
+    AddPullZoneTagsEndpointAddTagsResponse,
     BillingModel,
+    CopyScopedApiKeyRequest,
     CountriesPublicGetCountryListResponse,
+    CreateScopedApiKeyRequest,
+    CreateScopedApiKeyResponse,
     DnsRecordModel,
     DnsZoneAddModel,
     DnsZoneModel,
     EdgeRuleV2Model,
+    GetPullZoneTagsEndpointGetTagsResponse,
+    GetScopedApiKeyPermissionsEndpointGetScopedApiKeyPermissionsResponse,
+    GetScopedApiKeyResponse,
     LoadBalancerOriginCreateModel,
     LoadBalancerOriginGroupModel,
     LoadBalancerOriginModel,
@@ -28,13 +35,18 @@ from bunny_cdn_sdk.models.core import (
     LoadBalancerUsageModel,
     OriginGroupCreateModel,
     PaginationListModelOfDnsZoneModel,
+    PaginationListModelOfGetScopedApiKeyResponse,
+    PaginationListModelOfPullZoneTagsModel,
     PaginationListModelOfVideoLibraryModel,
     PullZoneAddModel,
     PullZoneModel,
     PullZonePublicIndexAllResponse,
     PullZonePurgeModel,
     PullZoneSettingsModel,
+    PullZoneTagModel,
+    PullZoneTagsModel,
     RegionPublicIndexResponse,
+    RemovePullZoneTagsEndpointRemoveTagsResponse,
     StatisticsModel,
     StorageZoneModel,
     StorageZoneModelAdd,
@@ -59,7 +71,8 @@ class CoreClient(_BaseClient):
     """Bunny CDN Core API client.
 
     Wraps the full Bunny CDN Core API surface: Pull Zones, Storage Zones,
-    DNS Zones, Video Libraries, Edge Rules, Load Balancers, and utility endpoints.
+    DNS Zones, Video Libraries, Edge Rules, Load Balancers, pull zone tags, scoped API
+    keys, and utility endpoints.
 
     Args:
         api_key: Bunny CDN account API key.
@@ -285,6 +298,114 @@ class CoreClient(_BaseClient):
             "POST",
             f"{self.base_url}/pullzone/{id}/removeBlockedIp",
             json={"IpAddress": ip},
+        )
+
+    # ------------------------------------------------------------------
+    # Pull Zone Tags
+    # ------------------------------------------------------------------
+
+    def get_pull_zone_tags(self, id: int) -> GetPullZoneTagsEndpointGetTagsResponse:
+        """Get the tags of a pull zone.
+
+        Args:
+            id: Pull zone ID.
+
+        Returns:
+            List of tag dicts.
+        """
+        return self._json(
+            "GET",
+            f"{self.base_url}/pullzone/{id}/tags",
+            expect=GetPullZoneTagsEndpointGetTagsResponse,
+        )
+
+    def add_pull_zone_tags(
+        self, id: int, tags: list[PullZoneTagModel]
+    ) -> AddPullZoneTagsEndpointAddTagsResponse:
+        """Add tags to a pull zone.
+
+        Args:
+            id: Pull zone ID.
+            tags: Tags to add (dicts with Key and Value).
+
+        Returns:
+            Updated list of tag dicts.
+        """
+        return self._json(
+            "POST",
+            f"{self.base_url}/pullzone/{id}/tags",
+            json={"Tags": tags},
+            expect=AddPullZoneTagsEndpointAddTagsResponse,
+        )
+
+    def remove_pull_zone_tags(
+        self, id: int, keys: list[str]
+    ) -> RemovePullZoneTagsEndpointRemoveTagsResponse:
+        """Remove tags from a pull zone by key.
+
+        Args:
+            id: Pull zone ID.
+            keys: Tag keys to remove.
+
+        Returns:
+            Remaining list of tag dicts.
+        """
+        return self._json(
+            "DELETE",
+            f"{self.base_url}/pullzone/{id}/tags",
+            params={"keys": keys},
+            expect=RemovePullZoneTagsEndpointRemoveTagsResponse,
+        )
+
+    def list_tagged_pull_zones(
+        self,
+        page: int = 1,
+        per_page: int = 1000,
+        key: str | None = None,
+        value: str | None = None,
+    ) -> PaginationListModelOfPullZoneTagsModel:
+        """List pull zones with their tags (single page).
+
+        Args:
+            page: Page number (default 1).
+            per_page: Items per page, 5-1000 (default 1000).
+            key: Optional tag key filter.
+            value: Optional tag value filter.
+
+        Returns:
+            Paginated response dict.
+        """
+        params: dict[str, Any] = {"page": page, "perPage": per_page}
+        if key is not None:
+            params["key"] = key
+        if value is not None:
+            params["value"] = value
+        return self._json(
+            "GET",
+            f"{self.base_url}/pullzone/tags",
+            params=params,
+            expect=PaginationListModelOfPullZoneTagsModel,
+        )
+
+    def iter_tagged_pull_zones(
+        self,
+        per_page: int = 1000,
+        key: str | None = None,
+        value: str | None = None,
+    ) -> Iterator[PullZoneTagsModel]:
+        """Iterate over all pull zones with their tags, auto-fetching pages as needed.
+
+        Args:
+            per_page: Items per page, 5-1000 (default 1000).
+            key: Optional tag key filter.
+            value: Optional tag value filter.
+
+        Yields:
+            Individual pull zone tag dicts across all pages.
+        """
+        filters = {k: v for k, v in (("key", key), ("value", value)) if v is not None}
+        return self._iter_paged(
+            "/pullzone/tags", per_page, PaginationListModelOfPullZoneTagsModel, **filters
         )
 
     # ------------------------------------------------------------------
@@ -979,3 +1100,114 @@ class CoreClient(_BaseClient):
             params=kwargs,
             expect=LoadBalancerUsageModel,
         )
+
+    # ------------------------------------------------------------------
+    # Scoped API Keys
+    # ------------------------------------------------------------------
+
+    def list_scoped_api_keys(
+        self, page: int = 1, per_page: int = 1000
+    ) -> PaginationListModelOfGetScopedApiKeyResponse:
+        """List scoped API keys (single page).
+
+        Args:
+            page: Page number (default 1).
+            per_page: Items per page, 5-1000 (default 1000).
+
+        Returns:
+            Paginated response dict.
+        """
+        return self._json(
+            "GET",
+            f"{self.base_url}/apikey/scoped",
+            params={"page": page, "perPage": per_page},
+            expect=PaginationListModelOfGetScopedApiKeyResponse,
+        )
+
+    def iter_scoped_api_keys(self, per_page: int = 1000) -> Iterator[GetScopedApiKeyResponse]:
+        """Iterate over all scoped API keys, auto-fetching pages as needed.
+
+        Args:
+            per_page: Items per page, 5-1000 (default 1000).
+
+        Yields:
+            Individual scoped API key dicts across all pages.
+        """
+        return self._iter_paged(
+            "/apikey/scoped", per_page, PaginationListModelOfGetScopedApiKeyResponse
+        )
+
+    def get_scoped_api_key_permissions(
+        self,
+    ) -> GetScopedApiKeyPermissionsEndpointGetScopedApiKeyPermissionsResponse:
+        """Get the permissions available to scoped API keys, by resource type.
+
+        Returns:
+            Dict mapping resource type to its permission info.
+        """
+        return self._json(
+            "GET",
+            f"{self.base_url}/apikey/scoped/permissions",
+            expect=GetScopedApiKeyPermissionsEndpointGetScopedApiKeyPermissionsResponse,
+        )
+
+    def get_scoped_api_key(self, id: str) -> GetScopedApiKeyResponse:
+        """Get a scoped API key by ID.
+
+        Args:
+            id: Scoped API key ID.
+
+        Returns:
+            Scoped API key dict (without the secret).
+        """
+        return self._json(
+            "GET", f"{self.base_url}/apikey/scoped/{id}", expect=GetScopedApiKeyResponse
+        )
+
+    def create_scoped_api_key(
+        self, **kwargs: Unpack[CreateScopedApiKeyRequest]
+    ) -> CreateScopedApiKeyResponse:
+        """Create a scoped API key. Keys cannot be edited after creation.
+
+        Args:
+            **kwargs: Key properties (e.g. Name, Permissions, Resources).
+
+        Returns:
+            Dict with Id and Key. Key is the new secret, shown only once.
+        """
+        return self._json(
+            "POST",
+            f"{self.base_url}/apikey/scoped",
+            json=kwargs,
+            expect=CreateScopedApiKeyResponse,
+        )
+
+    def copy_scoped_api_key(
+        self, id: str, **kwargs: Unpack[CopyScopedApiKeyRequest]
+    ) -> CreateScopedApiKeyResponse:
+        """Copy a scoped API key into a new key.
+
+        Args:
+            id: ID of the key to copy.
+            **kwargs: Properties for the new key (e.g. Name).
+
+        Returns:
+            Dict with Id and Key. Key is the new secret, shown only once.
+        """
+        return self._json(
+            "POST",
+            f"{self.base_url}/apikey/scoped/{id}/copy",
+            json=kwargs,
+            expect=CreateScopedApiKeyResponse,
+        )
+
+    def delete_scoped_api_key(self, id: str) -> dict:
+        """Delete a scoped API key.
+
+        Args:
+            id: Scoped API key ID.
+
+        Returns:
+            Response dict (may be empty on success).
+        """
+        return self._json("DELETE", f"{self.base_url}/apikey/scoped/{id}")
