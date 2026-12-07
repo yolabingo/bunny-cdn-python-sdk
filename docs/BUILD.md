@@ -138,6 +138,20 @@ uv run prek install            # Install the git pre-commit hook
 
 All actions are pinned to commit SHAs. `jactionlint` (a prek hook) checks the workflows with its `default` profile; `.github/jactionlint.yaml` keeps the Dependabot cooldown at 3 days to match `[tool.uv] exclude-newer`. To update the pins: `jactionlint update --diff --freeze`, then `--apply`.
 
+## Repository security settings
+
+These live in GitHub's settings, not in the repo; this list is the record. Check them with `gh api repos/yolabingo/bunny-cdn-python-sdk` and the endpoints below.
+
+| Setting | Value |
+|---|---|
+| Rulesets: `main` | No deletion or force push; signed commits; changes through a PR (no approval needed); required checks `lint` and `test (3.12)`–`test (3.15)` from GitHub Actions. Admins may bypass on a PR only |
+| Rulesets: `release tags` | `refs/tags/v*` can't be created, moved or deleted except by an admin, so a workflow token can't publish a release |
+| Environment `pypi` | Deploys only from `v*` tags |
+| Actions | Only GitHub-owned actions plus `astral-sh/setup-uv`, `jdx/mise-action`, `pypa/gh-action-pypi-publish`, `dependabot/fetch-metadata`; every action must be pinned to a full commit SHA; workflow token read-only by default and may not approve PRs; outside contributors' runs need approval |
+| Code security | Secret scanning with push protection, Dependabot alerts and security updates, CodeQL default setup (`actions`, `python`), private vulnerability reporting ([SECURITY.md](../SECURITY.md)) |
+
+Adding a third-party action means adding it to the allowed list (`actions/permissions/selected-actions`) as well as pinning it. Renaming a CI job means updating the `main` ruleset's required checks.
+
 ## Coverage Reports
 
 ```bash
