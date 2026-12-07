@@ -100,6 +100,19 @@ def test_custom_hostname(core: CoreClient, zone: PullZoneModel, zone_name: str) 
     assert hostname not in names
 
 
+def test_tags(core: CoreClient, zone: PullZoneModel, zone_name: str) -> None:
+    zone_id = zone["Id"]
+    added = core.add_pull_zone_tags(
+        zone_id, [{"Key": "smoke", "Value": zone_name}, {"Key": "env", "Value": "test"}]
+    )
+    assert {t["Key"]: t["Value"] for t in added} == {"smoke": zone_name, "env": "test"}
+    assert core.get_pull_zone_tags(zone_id) == added
+    tagged = core.list_tagged_pull_zones(key="smoke", value=zone_name)
+    assert zone_id in [z["PullZoneId"] for z in tagged["Items"] or []]
+    assert zone_id in [z["PullZoneId"] for z in core.iter_tagged_pull_zones(key="smoke")]
+    assert core.remove_pull_zone_tags(zone_id, ["smoke", "env"]) == []
+
+
 def test_statistics(core: CoreClient, zone: PullZoneModel) -> None:
     today = datetime.now(tz=UTC).date()
     stats = core.get_statistics(

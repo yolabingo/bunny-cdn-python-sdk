@@ -15,7 +15,7 @@ LB = {"Id": 7, "Name": "my-lb", "Enabled": True}
 
 def _run(runner, *args: str, **returns):
     """Invoke the CLI with a mocked CoreClient; kwargs set method return/side effects."""
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         client = MockClient.return_value
         for name, value in returns.items():
             m = getattr(client, name)

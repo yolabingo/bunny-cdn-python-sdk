@@ -15,7 +15,7 @@ def _mock_exc(cls: type, status_code: int = 400, message: str = "err") -> object
 
 
 def test_purge_success(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.purge_url.return_value = {}
         result = runner.invoke(app, ["--api-key", "k", "purge", TEST_URL])
     assert result.exit_code == 0
@@ -23,7 +23,7 @@ def test_purge_success(runner) -> None:
 
 
 def test_purge_error(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.purge_url.side_effect = _mock_exc(BunnyNotFoundError, 404)
         result = runner.invoke(app, ["--api-key", "k", "purge", TEST_URL])
     assert result.exit_code == 1
@@ -35,9 +35,8 @@ def test_purge_missing_auth(runner) -> None:
 
 
 def test_purge_called_with_correct_url(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        mock_client = MagicMock()
-        MockClient.return_value = mock_client
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
+        mock_client = MockClient.return_value
         mock_client.purge_url.return_value = {}
         runner.invoke(app, ["--api-key", "k", "purge", TEST_URL])
     mock_client.purge_url.assert_called_once_with(TEST_URL)

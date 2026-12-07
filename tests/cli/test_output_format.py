@@ -14,7 +14,7 @@ _OVERVIEW = {"CustomerUserId": "u1", "Email": "a@b.c"}
 
 
 def _get(runner, *fmt: str, env: dict | None = None):
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         M.return_value.get_customer_overview.return_value = _OVERVIEW
         return runner.invoke(
             app, [*fmt, "--api-key", "k", "partner", "customer", "get", "secret-id"], env=env

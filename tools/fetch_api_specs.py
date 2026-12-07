@@ -35,6 +35,7 @@ NAMES = {
     "video.bunnycdn.com/openapi/bunnynet-video-api.public.json": "stream",
     "api.bunny.net/shield/docs/v1/swagger.json": "shield",
     "api-mc.opsbunny.net/docs/public/swagger.json": "magic-containers",
+    "api.bunny.net/database/docs/private/api.json": "database",
     "core-api-public-docs.b-cdn.net/docs/v3/PartnerPortal.json": "partner",
 }
 

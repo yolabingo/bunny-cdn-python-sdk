@@ -32,17 +32,17 @@ uv tool install 'bunny-cdn-sdk[cli]'          # install the bunnycdn CLI on your
 
 Supported today:
 
-- Core Platform API coverage for pull zones, storage zones, DNS zones, purge, regions, countries, statistics, billing, and stream video library CRUD.
+- Core Platform API coverage for pull zones, storage zones, DNS zones, pull zone tags, scoped API keys, purge, regions, countries, statistics, billing, and stream video library CRUD.
 - Edge Storage file operations through `StorageClient`: upload, download, list, and delete.
 - Shield (WAF, rate limits, access lists, bot detection, event logs, metrics) through `ShieldClient`.
 - Partner Portal API (customers, billing, pricing, products, audit logs) through `PartnerClient`.
 - Pull zone request logs through `LoggingClient`.
 - Load balancers and pull zone edge rules through `CoreClient`.
-- Optional CLI coverage for the same implemented SDK operations.
+- Optional CLI for the most common operations (pull zone tags and scoped API keys are SDK-only).
 
 Not supported yet:
 
-- Core Platform API resources outside the current clients, including users, account audit logs, search, API keys, and affiliate endpoints.
+- Core Platform API resources outside the current clients, including users, account audit logs, search, the legacy `GET /apikey` listing, and affiliate endpoints.
 - Product APIs outside Core, Shield, Partner, Logging, and Edge Storage file operations, including Origin Errors, the full Stream API surface beyond video library CRUD, Edge Scripting, and Magic Containers.
 - Advanced Storage API capabilities beyond basic file management if Bunny adds endpoints that are not represented by `upload`, `download`, `list`, and `delete`.
 
@@ -104,6 +104,11 @@ core.add_custom_hostname(id, hostname)
 core.remove_custom_hostname(id, hostname)
 core.add_blocked_ip(id, ip)
 core.remove_blocked_ip(id, ip)
+core.get_pull_zone_tags(id)
+core.add_pull_zone_tags(id, [{"Key": "env", "Value": "prod"}])
+core.remove_pull_zone_tags(id, ["env"])
+core.list_tagged_pull_zones(key="env")
+core.iter_tagged_pull_zones(key="env")  # all pages
 ```
 
 **Edge Rules**
@@ -131,6 +136,17 @@ core.get_load_balancer_statistics(id, **kwargs)
 core.get_load_balancer_pull_zones(id, **kwargs)
 core.get_load_balancer_account_statistics(**kwargs)
 core.get_load_balancer_usage(id, **kwargs)
+```
+
+**Scoped API Keys**
+```python
+core.list_scoped_api_keys()
+core.iter_scoped_api_keys()  # all pages
+core.get_scoped_api_key_permissions()
+core.get_scoped_api_key(id)
+core.create_scoped_api_key(Name="ci", Permissions=[...])  # returns Id and Key; Key is shown only once
+core.copy_scoped_api_key(id, Name="ci-2")
+core.delete_scoped_api_key(id)
 ```
 
 **Storage Zones**
@@ -196,7 +212,7 @@ storage = StorageClient(
     region="falkenstein",  # or: de, ny, la, sg, syd, uk, se, br, jh
 )
 
-storage.upload(path: str, data: bytes)
+storage.upload(path: str, data: bytes | BinaryIO, content_type: str | None = None)
 storage.download(path: str) -> bytes
 storage.delete(path: str)
 storage.list(path: str) -> list[StorageObject]

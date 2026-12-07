@@ -35,6 +35,72 @@ def _capture(call: Callable[[CoreClient], Any]) -> httpx2.Request:
 
 # (call, method, path, query, json body or None)
 ENDPOINTS: dict[str, tuple[Callable[[CoreClient], Any], str, str, dict, Any]] = {
+    # Pull zone tags
+    "get_pull_zone_tags": (lambda c: c.get_pull_zone_tags(1), "GET", "/pullzone/1/tags", {}, None),
+    "add_pull_zone_tags": (
+        lambda c: c.add_pull_zone_tags(1, [{"Key": "k", "Value": "v"}]),
+        "POST",
+        "/pullzone/1/tags",
+        {},
+        {"Tags": [{"Key": "k", "Value": "v"}]},
+    ),
+    "remove_pull_zone_tags": (
+        lambda c: c.remove_pull_zone_tags(1, ["a"]),
+        "DELETE",
+        "/pullzone/1/tags",
+        {"keys": "a"},
+        None,
+    ),
+    "list_tagged_pull_zones": (
+        lambda c: c.list_tagged_pull_zones(2, 5, key="k", value="v"),
+        "GET",
+        "/pullzone/tags",
+        {"page": "2", "perPage": "5", "key": "k", "value": "v"},
+        None,
+    ),
+    # Scoped API keys
+    "list_scoped_api_keys": (
+        lambda c: c.list_scoped_api_keys(2, 5),
+        "GET",
+        "/apikey/scoped",
+        {"page": "2", "perPage": "5"},
+        None,
+    ),
+    "get_scoped_api_key_permissions": (
+        lambda c: c.get_scoped_api_key_permissions(),
+        "GET",
+        "/apikey/scoped/permissions",
+        {},
+        None,
+    ),
+    "get_scoped_api_key": (
+        lambda c: c.get_scoped_api_key("id1"),
+        "GET",
+        "/apikey/scoped/id1",
+        {},
+        None,
+    ),
+    "create_scoped_api_key": (
+        lambda c: c.create_scoped_api_key(Name="n", Permissions=["p"]),
+        "POST",
+        "/apikey/scoped",
+        {},
+        {"Name": "n", "Permissions": ["p"]},
+    ),
+    "copy_scoped_api_key": (
+        lambda c: c.copy_scoped_api_key("id1", Name="n2"),
+        "POST",
+        "/apikey/scoped/id1/copy",
+        {},
+        {"Name": "n2"},
+    ),
+    "delete_scoped_api_key": (
+        lambda c: c.delete_scoped_api_key("id1"),
+        "DELETE",
+        "/apikey/scoped/id1",
+        {},
+        None,
+    ),
     # Edge rules
     "add_or_update_edge_rule": (
         lambda c: c.add_or_update_edge_rule(1, Guid="g", Enabled=True),
@@ -367,6 +433,7 @@ def test_every_public_method_is_covered() -> None:
     """Fails when a new endpoint method is added without a row in ENDPOINTS."""
     not_endpoints = {"close", "get_pull_zones", "iter_dns_zones", "iter_pull_zones"}
     not_endpoints |= {"iter_storage_zones", "iter_video_libraries"}
+    not_endpoints |= {"iter_scoped_api_keys", "iter_tagged_pull_zones"}
     public = {n for n in dir(CoreClient) if not n.startswith("_")} - not_endpoints
     assert public <= ENDPOINTS.keys()
 
@@ -433,6 +500,11 @@ def test_paging_tolerates_null_items() -> None:
     assert list(client.iter_dns_zones()) == []
 
 
+def test_remove_pull_zone_tags_repeats_keys_param() -> None:
+    request = _capture(lambda c: c.remove_pull_zone_tags(1, ["a", "b"]))
+    assert request.url.params.get_list("keys") == ["a", "b"]
+
+
 def test_iter_pull_zones_yields_flat_list() -> None:
     # Without a page param, /pullzone returns a plain array, not a paginated envelope.
     client = make_core_client(lambda r: httpx2.Response(200, json=[{"Id": 1}, {"Id": 2}]))
@@ -445,6 +517,8 @@ def test_iter_pull_zones_yields_flat_list() -> None:
         ("iter_storage_zones", "/storagezone"),
         ("iter_dns_zones", "/dnszone"),
         ("iter_video_libraries", "/videolibrary"),
+        ("iter_scoped_api_keys", "/apikey/scoped"),
+        ("iter_tagged_pull_zones", "/pullzone/tags"),
     ],
 )
 def test_paginated_iterators_walk_all_pages(method: str, path: str) -> None:
@@ -452,6 +526,7 @@ def test_paginated_iterators_walk_all_pages(method: str, path: str) -> None:
 
     def handler(request: httpx2.Request) -> httpx2.Response:
         assert request.url.path == path
+        assert request.url.params["perPage"] == "2"
         page = int(request.url.params["page"])
         pages_seen.append(request.url.params["page"])
         return httpx2.Response(
@@ -462,3 +537,16 @@ def test_paginated_iterators_walk_all_pages(method: str, path: str) -> None:
     items = list(getattr(make_core_client(handler), method)(per_page=2))
     assert [i["Id"] for i in items] == [10, 11, 20, 21, 30, 31]
     assert pages_seen == ["1", "2", "3"]
+
+
+def test_iter_tagged_pull_zones_sends_filters() -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        assert dict(request.url.params) == {
+            "page": "1",
+            "perPage": "5",
+            "key": "env",
+            "value": "prod",
+        }
+        return httpx2.Response(200, json={"Items": [], "HasMoreItems": False})
+
+    list(make_core_client(handler).iter_tagged_pull_zones(per_page=5, key="env", value="prod"))

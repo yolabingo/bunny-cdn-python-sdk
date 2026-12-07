@@ -9,7 +9,7 @@ import httpx2
 import pytest
 
 from bunny_cdn_sdk._exceptions import BunnyConnectionError, BunnyServerError
-from bunny_cdn_sdk._log import REDACTED, redact
+from bunny_cdn_sdk._log import REDACTED, http_context, redact
 from tests.conftest import make_base_client
 from tests.test_retry import _client_with_retry
 
@@ -31,6 +31,10 @@ def test_redact_secret_fields_headers_and_query_params() -> None:
         "Nested": [{"ZoneSecurityKey": REDACTED, "Id": 1}],
         "url": f"https://x/a?token={REDACTED}&page=2&api_key={REDACTED}#f",
     }
+
+
+def test_redact_masks_scoped_key_secret() -> None:
+    assert redact({"Id": "x", "Key": "s"}) == {"Id": "x", "Key": REDACTED}
 
 
 def test_redact_secret_named_container_values() -> None:
@@ -112,3 +116,12 @@ def test_body_summarises_large_and_binary_content() -> None:
     assert _body(b"\xff\xfe\x00") == "<3 bytes of binary data>"
     assert _body(b'{"a": 1}') == {"a": 1}
     assert _body(b"plain") == "plain"
+
+
+def test_http_context_unreadable_bodies_fall_back_to_stream() -> None:
+    request = httpx2.Request("POST", "https://x/a", content=iter([b"chunk"]))
+    response = httpx2.Response(200, content=iter([b"chunk"]))
+    ctx = http_context(request, response)
+    assert ctx["request_body"] == "<stream>"
+    assert ctx["response_body"] == "<stream>"
+    assert ctx["status"] == 200

@@ -33,6 +33,7 @@ https://github.com/yolabingo/bunny-cdn-python-sdk/blob/main/docs/LOGGING.md
    | `request_error` | No answer: connection error or timeout | `error` |
    | `request_retry` | A retry is coming (only with `max_retries=` or a `RetryTransport`) | `attempt`, `delay`, `reason` |
    | `response_type_mismatch` | The call succeeded, but the data doesn't match the SDK's spec type | `mismatches`, such as `$.Items[0].Size: expected float, got str` |
+   | `response_type_check_skipped` | The type check itself failed; the call is unaffected | `method`, `url`, plus the traceback |
 
 3. **Diagnose from the bodies, not the exception text.**
    - A 400's `response_body` usually names the bad field.

@@ -56,6 +56,13 @@ class AddHostnameRequestModel(TypedDict, total=False):
     Hostname: str
 
 
+type AddPullZoneTagsEndpointAddTagsResponse = list[PullZoneTagModel]
+
+
+class AddPullZoneTagsModel(TypedDict, total=False):
+    Tags: list[PullZoneTagModel] | None
+
+
 class ApiErrorData(TypedDict, total=False):
     ErrorKey: str | None
     Field: str | None
@@ -216,6 +223,16 @@ class CloseAccountResponseModel(TypedDict, total=False):
     Success: bool
 
 
+class CopyScopedApiKeyRequest(TypedDict, total=False):
+    Description: str | None
+    Expiry: str | None
+    GlobalAllow: bool | None
+    Name: str
+    Permissions: list[str] | None
+    Resources: dict[str, list[str]] | None
+    ValidIps: list[str] | None
+
+
 type CountriesPublicGetCountryListResponse = list[CountryModel]
 
 
@@ -227,6 +244,21 @@ class CountryModel(TypedDict, total=False):
     PopList: list[str] | None
     TaxPrefix: str | None
     TaxRate: float
+
+
+class CreateScopedApiKeyRequest(TypedDict, total=False):
+    Description: str | None
+    Expiry: str | None
+    GlobalAllow: bool
+    Name: str
+    Permissions: list[str] | None
+    Resources: dict[str, list[str]] | None
+    ValidIps: list[str] | None
+
+
+class CreateScopedApiKeyResponse(TypedDict, total=False):
+    Id: str | None
+    Key: str | None
 
 
 type DnsMonitoringStatus = int  # 0=Unknown, 1=Online, 2=Offline
@@ -434,6 +466,24 @@ type GetBillingSummaryEndpointGetSummaryEndpointResponse = list[BillingSummaryIt
 
 
 type GetPaymentRequestsEndpointGetPaymentRequestsResponse = list[PaymentRequestModel]
+
+
+type GetPullZoneTagsEndpointGetTagsResponse = list[PullZoneTagModel]
+
+
+type GetScopedApiKeyPermissionsEndpointGetScopedApiKeyPermissionsResponse = dict[str, ScopedResourceTypeInfo]
+
+
+class GetScopedApiKeyResponse(TypedDict, total=False):
+    Description: str | None
+    Expiry: str | None
+    GlobalAllow: bool
+    Id: str | None
+    Name: str | None
+    OwnerId: str | None
+    Permissions: list[str] | None
+    Resources: dict[str, list[ScopedResourceNameResponse]] | None
+    ValidIps: list[str] | None
 
 
 class GetUserAuditLogResponse(TypedDict, total=False):
@@ -706,6 +756,20 @@ class PaginationListModelOfDnsZoneModel(TypedDict, total=False):
     CurrentPage: int
     HasMoreItems: bool
     Items: list[DnsZoneModel] | None
+    TotalItems: int
+
+
+class PaginationListModelOfGetScopedApiKeyResponse(TypedDict, total=False):
+    CurrentPage: int
+    HasMoreItems: bool
+    Items: list[GetScopedApiKeyResponse] | None
+    TotalItems: int
+
+
+class PaginationListModelOfPullZoneTagsModel(TypedDict, total=False):
+    CurrentPage: int
+    HasMoreItems: bool
+    Items: list[PullZoneTagsModel] | None
     TotalItems: int
 
 
@@ -1275,6 +1339,16 @@ class PullZoneSettingsModel(TypedDict, total=False):
     ZoneSecurityIncludeHashRemoteIP: bool | None
 
 
+class PullZoneTagModel(TypedDict, total=False):
+    Key: str | None
+    Value: str | None
+
+
+class PullZoneTagsModel(TypedDict, total=False):
+    PullZoneId: int
+    Tags: list[PullZoneTagModel] | None
+
+
 type PullZoneType = int  # 0=Premium, 1=Volume
 
 
@@ -1313,6 +1387,9 @@ class RemoveHostnameRequestModel(TypedDict, total=False):
     Hostname: str
 
 
+type RemovePullZoneTagsEndpointRemoveTagsResponse = list[PullZoneTagModel]
+
+
 class ResetPullZoneSecurityKeyModel(TypedDict, total=False):
     SecurityKey: str | None
 
@@ -1322,6 +1399,21 @@ class SafeHopStatisticsModel(TypedDict, total=False):
     RequestsSavedChart: dict[str, int] | None
     TotalRequestsRetried: float
     TotalRequestsSaved: float
+
+
+class ScopedPermissionInfo(TypedDict, total=False):
+    WildcardOnly: bool
+
+
+class ScopedResourceNameResponse(TypedDict, total=False):
+    Id: str | None
+    Name: str | None
+
+
+class ScopedResourceTypeInfo(TypedDict, total=False):
+    Description: str | None
+    DisplayName: str | None
+    Permissions: dict[str, ScopedPermissionInfo] | None
 
 
 class SearchResultItemModel(TypedDict, total=False):
@@ -1748,6 +1840,12 @@ class ZoneAvailabilityRequestModel(TypedDict, total=False):
 
 OPERATIONS: dict[str, tuple[str | None, str | None]] = {
     "GET /apikey": (None, "PaginationListModelOfApiKeyModel"),
+    "GET /apikey/scoped": (None, "PaginationListModelOfGetScopedApiKeyResponse"),
+    "POST /apikey/scoped": ("CreateScopedApiKeyRequest", "CreateScopedApiKeyResponse"),
+    "GET /apikey/scoped/permissions": (None, "GetScopedApiKeyPermissionsEndpointGetScopedApiKeyPermissionsResponse"),
+    "GET /apikey/scoped/{id}": (None, "GetScopedApiKeyResponse"),
+    "DELETE /apikey/scoped/{id}": (None, None),
+    "POST /apikey/scoped/{id}/copy": ("CopyScopedApiKeyRequest", "CreateScopedApiKeyResponse"),
     "GET /billing": (None, "BillingModel"),
     "GET /billing/affiliate": (None, "BillingAffiliateDetailsModel"),
     "GET /billing/payment-request-invoice/{id}/pdf": (None, None),
@@ -1797,6 +1895,7 @@ OPERATIONS: dict[str, tuple[str | None, str | None]] = {
     "GET /pullzone/loadFreeCertificate": (None, None),
     "POST /pullzone/requestExternalDnsCertificate": ("ExternalDnsCertificateRequest", None),
     "POST /pullzone/requestExternalHttpCertificate": ("ExternalHttpCertificateRequest", None),
+    "GET /pullzone/tags": (None, "PaginationListModelOfPullZoneTagsModel"),
     "GET /pullzone/{id}": (None, "PullZoneModel"),
     "POST /pullzone/{id}": ("PullZoneSettingsModel", "PullZoneModel"),
     "DELETE /pullzone/{id}": (None, None),
@@ -1813,6 +1912,9 @@ OPERATIONS: dict[str, tuple[str | None, str | None]] = {
     "DELETE /pullzone/{id}/removeHostname": ("RemoveHostnameRequestModel", None),
     "POST /pullzone/{id}/resetSecurityKey": ("ResetPullZoneSecurityKeyModel", None),
     "POST /pullzone/{id}/setForceSSL": ("ForceSSLRequestModel", None),
+    "GET /pullzone/{id}/tags": (None, "GetPullZoneTagsEndpointGetTagsResponse"),
+    "POST /pullzone/{id}/tags": ("AddPullZoneTagsModel", "AddPullZoneTagsEndpointAddTagsResponse"),
+    "DELETE /pullzone/{id}/tags": (None, "RemovePullZoneTagsEndpointRemoveTagsResponse"),
     "POST /pullzone/{id}/updatePrivateKeyType": ("PrivateKeyUpdateModel", None),
     "POST /pullzone/{pullZoneId}/edgerules/addOrUpdate": ("EdgeRuleV2Model", None),
     "DELETE /pullzone/{pullZoneId}/edgerules/{edgeRuleId}": (None, None),

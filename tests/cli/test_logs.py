@@ -24,7 +24,7 @@ _ROWS = [
 
 
 def test_logs_table(runner, frozen_now) -> None:
-    with patch("bunny_cdn_sdk.logs.LoggingClient") as mc:
+    with patch("bunny_cdn_sdk.logs.LoggingClient", autospec=True) as mc:
         mc.return_value.iter_logs.return_value = iter(_ROWS)
         result = runner.invoke(app, ["--api-key", "k", "logs", "7"])
     assert result.exit_code == 0
@@ -35,7 +35,7 @@ def test_logs_table(runner, frozen_now) -> None:
 
 
 def test_logs_json(runner) -> None:
-    with patch("bunny_cdn_sdk.logs.LoggingClient") as mc:
+    with patch("bunny_cdn_sdk.logs.LoggingClient", autospec=True) as mc:
         mc.return_value.iter_logs.return_value = iter(_ROWS)
         result = runner.invoke(app, ["--api-key", "k", "--output-format", "json", "logs", "7"])
     assert result.exit_code == 0
@@ -43,7 +43,7 @@ def test_logs_json(runner) -> None:
 
 
 def test_logs_option_mapping(runner, frozen_now) -> None:
-    with patch("bunny_cdn_sdk.logs.LoggingClient") as mc:
+    with patch("bunny_cdn_sdk.logs.LoggingClient", autospec=True) as mc:
         mc.return_value.iter_logs.return_value = iter([])
         result = runner.invoke(
             app,
@@ -63,7 +63,7 @@ def test_logs_option_mapping(runner, frozen_now) -> None:
 
 
 def test_logs_limit_truncates(runner) -> None:
-    with patch("bunny_cdn_sdk.logs.LoggingClient") as mc:
+    with patch("bunny_cdn_sdk.logs.LoggingClient", autospec=True) as mc:
         mc.return_value.iter_logs.return_value = iter(_ROWS)
         result = runner.invoke(
             app, ["--api-key", "k", "--output-format", "json", "logs", "7", "--limit", "2"]
@@ -73,7 +73,7 @@ def test_logs_limit_truncates(runner) -> None:
 
 
 def test_logs_sdk_error(runner) -> None:
-    with patch("bunny_cdn_sdk.logs.LoggingClient") as mc:
+    with patch("bunny_cdn_sdk.logs.LoggingClient", autospec=True) as mc:
         mc.return_value.iter_logs.side_effect = BunnyAuthenticationError(
             status_code=401, message="bad", response=MagicMock()
         )
@@ -96,7 +96,7 @@ def test_logs_missing_auth(runner) -> None:
     ],
 )
 def test_logs_rejects_bad_ranges_before_calling_api(runner, frozen_now, args, error) -> None:
-    with patch("bunny_cdn_sdk.logs.LoggingClient") as mc:
+    with patch("bunny_cdn_sdk.logs.LoggingClient", autospec=True) as mc:
         result = runner.invoke(app, ["--api-key", "k", "logs", "7", *args])
     assert result.exit_code != 0
     assert error in result.output
@@ -111,7 +111,7 @@ def test_logs_accepts_full_retention_window(runner, monkeypatch) -> None:
 
     ticks = iter(datetime(2026, 1, 2, 12, tzinfo=UTC) + timedelta(seconds=i) for i in range(10))
     monkeypatch.setattr(_options, "utcnow", lambda: next(ticks))
-    with patch("bunny_cdn_sdk.logs.LoggingClient") as mc:
+    with patch("bunny_cdn_sdk.logs.LoggingClient", autospec=True) as mc:
         mc.return_value.iter_logs.return_value = iter([])
         result = runner.invoke(app, ["--api-key", "k", "logs", "7", "--from", "3d"])
     assert result.exit_code == 0, result.output

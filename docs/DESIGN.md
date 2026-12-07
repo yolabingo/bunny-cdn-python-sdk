@@ -56,7 +56,6 @@ src/bunny_cdn_sdk/
     __init__.py          # Public re-exports
     _client.py           # Base HTTP client (auth, error mapping, context manager)
     _exceptions.py       # Exception hierarchy
-    _types.py            # TypedDict definitions (pagination envelopes)
     _pagination.py       # Page/item iterators
     _retry.py            # RetryTransport (composable httpx2 transport)
     _log.py              # structlog logger over stdlib `bunny_cdn_sdk`, secret redaction
@@ -159,6 +158,11 @@ Constructor: `CoreClient(api_key: str, base_url: str = "https://api.bunny.net", 
 | `remove_custom_hostname(id, hostname)` | DELETE | `/pullzone/{id}/removeHostname` |
 | `add_blocked_ip(id, ip)` | POST | `/pullzone/{id}/addBlockedIp` |
 | `remove_blocked_ip(id, ip)` | POST | `/pullzone/{id}/removeBlockedIp` |
+| `get_pull_zone_tags(id)` | GET | `/pullzone/{id}/tags` |
+| `add_pull_zone_tags(id, tags)` | POST | `/pullzone/{id}/tags` |
+| `remove_pull_zone_tags(id, keys)` | DELETE | `/pullzone/{id}/tags` (`keys` repeated) |
+| `list_tagged_pull_zones(page, per_page, key, value)` | GET | `/pullzone/tags` |
+| `iter_tagged_pull_zones(per_page, key, value)` | GET | `/pullzone/tags` (paginated) |
 
 ### Storage Zones (Management)
 
@@ -235,6 +239,20 @@ There is no list endpoint. Edge rules are read from `get_pull_zone(id)["EdgeRule
 | `get_load_balancer_pull_zones(id, **kwargs)` | GET | `/loadbalancer/{id}/pullzones` |
 | `get_load_balancer_account_statistics(**kwargs)` | GET | `/loadbalancer/statistics` |
 | `get_load_balancer_usage(id, **kwargs)` | GET | `/loadbalancer/{id}/usage` |
+
+### Scoped API Keys
+
+| Method | HTTP | Path |
+|--------|------|------|
+| `list_scoped_api_keys(page, per_page)` | GET | `/apikey/scoped` |
+| `iter_scoped_api_keys(per_page)` | GET | `/apikey/scoped` (paginated) |
+| `get_scoped_api_key_permissions()` | GET | `/apikey/scoped/permissions` |
+| `get_scoped_api_key(id)` | GET | `/apikey/scoped/{id}` |
+| `create_scoped_api_key(**kwargs)` | POST | `/apikey/scoped` |
+| `copy_scoped_api_key(id, **kwargs)` | POST | `/apikey/scoped/{id}/copy` |
+| `delete_scoped_api_key(id)` | DELETE | `/apikey/scoped/{id}` |
+
+Scoped keys authenticate with the same `AccessKey` header (prefix `bnyscpd_`); the `Key` returned by create/copy is a secret and DEBUG logs redact it by name.
 
 ## 6. Service: Storage API (`storage.py`)
 
@@ -496,7 +514,7 @@ core = CoreClient(api_key="account-key", client=client)
 
 1. `_exceptions.py` — no deps, test immediately
 2. `_client.py` — `_BaseClient` with sync `httpx2.Client`, error mapping, context manager
-3. `_types.py` — `PaginatedResponse` TypedDict; `models/` — generated spec TypedDicts; `_typecheck.py` — DEBUG-only response check
+3. `models/` — generated spec TypedDicts; `_typecheck.py` — DEBUG-only response check
 4. `_pagination.py` — iterators
 5. `_retry.py` — `RetryTransport`
 6. `storage.py` — simplest surface (4 operations, no pagination), validates base client design

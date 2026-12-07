@@ -793,6 +793,7 @@ class ShieldZoneResponse(TypedDict, total=False):
     pullZoneId: int | None
     rateLimitRulesLimit: int
     requestBodyLoggingEnabled: bool
+    ruleConditionsLimit: int
     shieldZoneId: int
     wafCustomRuleOrder: list[int] | None
     wafDisabledRules: list[str] | None

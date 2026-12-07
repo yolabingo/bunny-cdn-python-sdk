@@ -122,7 +122,7 @@ def test_retries_on_500() -> None:
 
 
 def test_no_sleep_on_first_attempt() -> None:
-    """asyncio.sleep is NOT called before the very first attempt."""
+    """time.sleep is NOT called before the very first attempt."""
     handler, calls = _make_flaky_handler(fail_count=0)
     client = _client_with_retry(handler, max_retries=3)
 
