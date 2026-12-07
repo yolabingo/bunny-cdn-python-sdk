@@ -19,7 +19,7 @@ uv run poe test-all       # Run all checks: lint (auto-fix) + type + models + py
 ## Architecture
 
 ```
-ci.yml  autofix job (same-repo PRs)   →  lint-fix, commit the changes to the PR branch, rerun CI
+ci.yml  autofix job (same-repo PRs)   →  lint-fix, commit the changes to the PR branch (CI then runs on that commit)
 ci.yml  lint job (Python 3.12)        →  test-lint-check (ruff check, ruff format --diff, prek)
                                       →  test-type       (ty)
                                       →  api-types-check (generated models are current)
@@ -131,7 +131,7 @@ uv run prek install            # Install the git pre-commit hook
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
-| `ci.yml` | Push/PR to `main`, manual | `autofix` job (PRs from this repo, not Dependabot): runs `lint-fix`, commits any changes to the PR branch through the GitHub API (a verified commit), and dispatches CI on that commit; fork PRs get the diff in the `lint` job log instead. `lint` job (3.12): `test-lint-check`, `test-type`, `api-types-check`, non-blocking `test-audit`. `test` job (matrix 3.12–3.15): `test-pytest` |
+| `ci.yml` | Push/PR to `main` | `autofix` job (PRs from this repo, not Dependabot; needs the autofix app below): runs `lint-fix` and commits any changes to the PR branch with the app's token through the GitHub API (a verified commit), which starts CI on that commit; fork PRs get the diff in the `lint` job log instead. `lint` job (3.12): `test-lint-check`, `test-type`, `api-types-check`, non-blocking `test-audit`. `test` job (matrix 3.12–3.15): `test-pytest` |
 | `publish.yml` | Push of a `v*` tag (`release-tag`) | Check the tag is on `main` and matches the version, build, publish to PyPI via OIDC trusted publishing |
 | `api-specs.yml` | Weekly (Monday) and manual | `uv run poe api-specs-check`: fails when Bunny's published specs differ from `docs/apis/`; then run `api-specs` locally |
 
@@ -146,8 +146,19 @@ These live in GitHub's settings, not in the repo; this list is the record. Check
 | Rulesets: `main` | No deletion or force push; signed commits; changes through a PR (no approval needed); required checks `lint` and `test (3.12)`–`test (3.15)` from GitHub Actions; updates restricted, so only the owner (admin bypass, through a PR) can merge. Dependabot PRs are merged by hand |
 | Rulesets: `release tags` | `refs/tags/v*` can't be created, moved or deleted except by an admin, so a workflow token can't publish a release |
 | Environment `pypi` | Deploys only from `v*` tags |
-| Actions | Only GitHub-owned actions plus `astral-sh/setup-uv`, `jdx/mise-action`, `pypa/gh-action-pypi-publish`, every action must be pinned to a full commit SHA; workflow token read-only by default and may not approve PRs; outside contributors' runs need approval |
+| Actions | Only GitHub-owned actions plus `astral-sh/setup-uv`, `jdx/mise-action`, `pypa/gh-action-pypi-publish`; every action must be pinned to a full commit SHA; workflow token read-only by default and may not approve PRs; outside contributors' runs need approval |
 | Code security | Secret scanning with push protection, Dependabot alerts and security updates, CodeQL default setup (`actions`, `python`), private vulnerability reporting ([SECURITY.md](../SECURITY.md)) |
+
+### Autofix GitHub App
+
+The `autofix` job pushes with a GitHub App token, not `GITHUB_TOKEN`: a `GITHUB_TOKEN` commit starts no workflow run, so the required checks would never run on the fixed commit. Until the app is set up, the job is skipped. One-time setup:
+
+1. Create a GitHub App (Settings → Developer settings → GitHub Apps → New): any name, homepage the repo URL, **Webhook off**, repository permission **Contents: Read and write** (Metadata: read is added automatically), "Only on this account".
+2. Generate a private key, and note the app's **Client ID**.
+3. Install the app on this repository only.
+4. Store them: `gh variable set AUTOFIX_APP_CLIENT_ID --body <client id>` and `gh secret set AUTOFIX_APP_PRIVATE_KEY < key.pem`; then delete the local key file.
+
+The app gets no bypass on the `main` ruleset: it can write PR branches, never `main`.
 
 Adding a third-party action means adding it to the allowed list (`actions/permissions/selected-actions`) as well as pinning it. Renaming a CI job means updating the `main` ruleset's required checks.
 
