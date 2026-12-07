@@ -23,7 +23,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "httpx2>=2.16.0",
+    "httpx2>=2.18.0",
     "structlog>=26.1.0",
 ]
 
@@ -38,8 +38,8 @@ build-backend = "uv_build"
 
 [project.optional-dependencies]
 cli = [
-    "typer>=0.12.0,<1",
-    "rich>=13.0.0",
+    "typer>=0.29.3,<1",
+    "rich>=15.0.0",
 ]
 
 [project.scripts]
@@ -49,12 +49,12 @@ bunnycdn = "bunny_cdn_sdk.cli:app"
 dev = [
     { include-group = "lint" },
     { include-group = "test" },
-    "poethepoet>=0.44.0",
-    "prek>=0.3.9",
+    "poethepoet>=0.49.0",
+    "prek>=0.6.0",
 ]
 lint = [
-    "ruff>=0.17.3",
-    "ty>=0.0.96",
+    "ruff>=0.17.6",
+    "ty>=1.1.0",
 ]
 test = [
     "pytest>=9.2.0",
@@ -71,17 +71,26 @@ exclude-newer = "3 days"
 install-deps = { cmd = "uv sync --all-groups --all-extras", help = "Install all dev dependencies and optional extras" }
 
 # --- test ---
-test-lint   = { sequence = [
+lint-fix    = { sequence = [
   { cmd = "ruff check --fix src/ tests/" },
-  { cmd = "ruff format src/ tests/" },
+  { cmd = "ruff format src/ tests/" }
+], ignore_fail = "return_non_zero", help = "Apply ruff's fixes and format; fails if unfixable findings remain (CI autofix job runs this)" }
+test-lint   = { sequence = [
+  "lint-fix",
   { cmd = "prek run --all-files" }
 ], help = "Auto-fix with ruff check+format, then run prek (file/secret checks)" }
+test-lint-check = { sequence = [
+  { cmd = "ruff check src/ tests/" },
+  { cmd = "ruff format --diff src/ tests/" },
+  { cmd = "prek run --all-files" }
+], help = "Check-only lint for CI: fails instead of fixing (ruff check, ruff format --diff, prek)" }
 test-type   = { cmd = "ty check src/", help = "Type-check src/ with ty" }
 test-audit  = { cmd = "uv audit --locked --preview-features audit-command", help = "Scan locked dependencies for known vulnerabilities (OSV)" }
-test-pytest = { cmd = "uv run pytest -n auto --cov-fail-under=80", help = "Run pytest in parallel (80% coverage required)" }
-test-cov    = { cmd = "uv run pytest -n auto --cov=bunny_cdn_sdk --cov-report=html --cov-report=term", help = "Run pytest and generate HTML coverage report in htmlcov/" }
-test-smoke  = { cmd = "uv run pytest tests/smoke -m smoke --no-cov -v", help = "Live smoke tests against the real Bunny API (creates and deletes a pytest-smoke-* pull zone; needs BUNNYCDN_API_PYTEST)" }
-test-all    = { sequence = ["test-lint", "test-type", "test-pytest"], help = "Run all checks: lint + type + pytest" }
+test-pytest = { cmd = "pytest -n auto --cov-fail-under=80", help = "Run pytest in parallel (80% coverage required)" }
+test-cov    = { cmd = "pytest -n auto --cov=bunny_cdn_sdk --cov-report=html --cov-report=term", help = "Run pytest and generate HTML coverage report in htmlcov/" }
+test-smoke  = { cmd = "pytest tests/smoke -m smoke --no-cov -v", help = "Live smoke tests against the real Bunny API (creates and deletes a pytest-smoke-* pull zone; needs BUNNYCDN_API_PYTEST)" }
+test-all    = { sequence = ["test-lint", "test-type", "api-types-check", "test-pytest"], help = "Run all checks: lint + type + generated-types check + pytest" }
+test-ci     = { sequence = ["test-lint-check", "test-type", "api-types-check", "test-pytest"], help = "What CI runs: check-only lint + type + generated-types check + pytest" }
 
 # --- build ---
 build = { shell = "rm -rf build/ dist/ *.egg-info && uv build", help = "Clean artifacts and build wheel + sdist into dist/" }
@@ -102,8 +111,9 @@ version-minor = { cmd = "uv version --bump minor", help = "Bump minor version (X
 version-major = { cmd = "uv version --bump major", help = "Bump major version (X+1.0.0)" }
 
 # --- release ---
-# Run 'uv run poe version-patch' (or minor/major) first, then 'uv run poe release'
-release.help  = "test-all → commit version bump → tag → build-release → push → open GitHub PR"
+# Run 'uv run poe version-patch' (or minor/major) first, then 'uv run poe release'.
+# After the PR is merged: 'uv run poe release-tag' (the tag publishes to PyPI).
+release.help  = "test-all → commit version bump → push branch → open GitHub PR (no tag)"
 release.shell = """
   set -e
   branch=$(git rev-parse --abbrev-ref HEAD)
@@ -114,10 +124,7 @@ release.shell = """
   fi
   uv run poe test-all
   git commit -m "chore: release v$version" pyproject.toml uv.lock
-  git tag -m "v$version" "v$version"
-  uv run poe build
   git push origin "$branch"
-  git push origin "v$version"
   pr_url=$(gh pr create \
     --base main \
     --head "$branch" \
@@ -128,13 +135,44 @@ $(git log main..HEAD --format='- %s' | head -20)
 
 ## Test plan
 - [ ] CI passes (lint + type + pytest)
-- [ ] Publish workflow triggers on tag push → PyPI
+- [ ] After merge: 'uv run poe release-tag' tags v$version and publishes to PyPI
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)")
   echo ""
-  echo "✓ Released v$version"
+  echo "✓ Release PR opened for v$version"
   echo "  PR: $pr_url"
+  echo "  Next: after the PR is merged, run 'uv run poe release-tag'"
   open "$pr_url"
+"""
+release-tag.help  = "After the release PR is merged: tag v<version> on main and push it (publishes to PyPI)"
+release-tag.shell = """
+  set -e
+  version=$(uv version --short)
+  tag="v$version"
+  if [ "$(git rev-parse --abbrev-ref HEAD)" != "main" ]; then
+    echo "✗ not on main — checkout main first"
+    exit 1
+  fi
+  if [ -n "$(git status --porcelain)" ]; then
+    echo "✗ working tree is not clean"
+    exit 1
+  fi
+  git fetch origin
+  if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+    echo "✗ HEAD != origin/main — pull (is the release PR merged?)"
+    exit 1
+  fi
+  if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+    echo "✗ tag $tag already exists locally"
+    exit 1
+  fi
+  if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+    echo "✗ tag $tag already exists on origin"
+    exit 1
+  fi
+  git tag -m "$tag" "$tag"
+  git push origin "$tag"
+  echo "✓ Pushed $tag — the publish workflow will release it to PyPI"
 """
 
 [tool.ruff]
@@ -143,11 +181,15 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["ALL"]
+preview = true
+explicit-preview-rules = true
+extend-select = ["PLC1901", "RUF069", "RUF052", "RUF067", "PLW1514", "FURB103", "S404"]
 ignore = ["D", "COM812", "ISC001", "ANN401", "CPY001", "PLR0917"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/bunny_cdn_sdk/cli/**" = ["TRY003", "FBT001", "FBT002", "FBT003", "PLR0913", "PLC0415", "A002", "B008", "TC001"]
 "src/bunny_cdn_sdk/{core,shield}.py" = ["A002"]  # id param matches Bunny API surface (API fidelity)
+"src/bunny_cdn_sdk/cli/__init__.py" = ["RUF067"]  # import guard with a friendly error must run at package import
 "src/bunny_cdn_sdk/storage.py" = ["PLR0913"]  # StorageClient.__init__ signature matches API surface
 # Standalone maintainer scripts: print output, fixed https URLs, best-effort fetch loop.
 "src/bunny_cdn_sdk/models/**" = ["E501", "N815", "N801", "A003", "PYI", "I001"]
@@ -168,6 +210,7 @@ ignore = ["D", "COM812", "ISC001", "ANN401", "CPY001", "PLR0917"]
     "TC",        # typing-only import checks not required in tests
     "EM",        # exception message style not enforced in tests — inline strings are readable
     "TRY003",    # exception message length not enforced in tests
+    "S404",      # tests run the CLI via subprocess
 ]
 
 [tool.pytest.ini_options]

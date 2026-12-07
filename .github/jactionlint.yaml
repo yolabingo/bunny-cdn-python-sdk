@@ -1,0 +1,9 @@
+# `default` adds policy rules (job timeouts, concurrency, SHA pins, permissions)
+# on top of the `correctness` rules that actionlint checks.
+profile: default
+
+rules:
+  dependabot-cooldown:
+    # Repo policy is 3 days, matching `[tool.uv] exclude-newer = "3 days"` in
+    # pyproject.toml, not the rule's default minimum of 7.
+    days: 3

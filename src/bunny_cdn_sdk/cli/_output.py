@@ -171,7 +171,7 @@ def output_result(
     _console: Console | None = None,
 ) -> None:
     """Emit command output — JSON if json_mode, Rich table otherwise."""
-    _con = _console or console
+    con = _console or console
 
     if json_mode:
         if _format == OutputFormat.json_file:
@@ -198,7 +198,7 @@ def output_result(
         # Empty list — print empty table with headers if columns provided, else nothing
         if columns:
             table = Table(*columns)
-            _con.print(table)
+            con.print(table)
         return
 
     # Derive column order: explicit list takes priority; fallback to first row's keys
@@ -218,7 +218,7 @@ def output_result(
         table.add_section()
         table.add_row(*[_cell(footer_row.get(col)) for col in col_names])
 
-    _con.print(table)
+    con.print(table)
 
 
 def _cell(value: object) -> str:

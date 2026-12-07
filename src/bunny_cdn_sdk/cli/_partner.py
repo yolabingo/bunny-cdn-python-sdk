@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 from enum import StrEnum
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import typer
@@ -204,8 +205,7 @@ def customer_invoice(
             sys.stdout.buffer.write(pdf)
             sys.stdout.buffer.flush()
         else:
-            with open(path, "wb") as f:  # noqa: PTH123
-                f.write(pdf)
+            Path(path).write_bytes(pdf)
         err_console.print(
             f"Wrote invoice {billing_record_id} to {'stdout' if path == '-' else path}."
         )

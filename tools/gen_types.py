@@ -135,7 +135,7 @@ class Generator:
             rest = [t for t in typ if t != "null"]
             typ = rest[0] if len(rest) == 1 else None
         expr = self._base(s, typ, ctx)
-        if nullable and expr not in ("None", "Any"):
+        if nullable and expr not in {"None", "Any"}:
             expr += " | None"
         return expr
 

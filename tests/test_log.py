@@ -33,6 +33,14 @@ def test_redact_secret_fields_headers_and_query_params() -> None:
     }
 
 
+def test_redact_secret_named_container_values() -> None:
+    # Unhashable values under a secret name must be redacted, not raise TypeError.
+    assert redact({"credentials": {"password": "p"}, "token": ["t"]}) == {
+        "credentials": REDACTED,
+        "token": REDACTED,
+    }
+
+
 def test_failed_request_logs_redacted_context(caplog: pytest.LogCaptureFixture) -> None:
     def handler(_request: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(500, json={"Message": "boom", "Password": "leaked"})

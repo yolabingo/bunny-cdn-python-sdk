@@ -431,4 +431,4 @@ def test_retry_after_is_capped() -> None:
     """A huge Retry-After must not block for longer than the 60s cap."""
     transport = RetryTransport(httpx2.MockTransport(lambda r: httpx2.Response(200)))
     response = httpx2.Response(429, headers={"Retry-After": "3600"})
-    assert transport._backoff_delay(0, response) == 60.0
+    assert transport._backoff_delay(0, response) == pytest.approx(60.0)

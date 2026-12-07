@@ -45,7 +45,7 @@ def test_json_error(runner, exc, code, status, retryable) -> None:
             app, ["--output-format", "json", "--api-key", "k", "partner", "contract"]
         )
     assert result.exit_code == 1
-    assert result.stdout == ""
+    assert not result.stdout
     err = json.loads(result.stderr)["error"]
     assert err["code"] == code
     assert err["status"] == status

@@ -6,31 +6,142 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+# Cancel superseded PR runs, but never a push to main
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  ci:
+  # Same-repo PRs only: a fork's branch can't be written, and Dependabot rebases its own.
+  # Commits ruff's fixes with a GitHub App token through the GraphQL API: GitHub signs
+  # the commit (verified), and unlike a GITHUB_TOKEN push it starts a new pull_request
+  # run, so the required checks run on the fixed commit. Skipped until the app is set up
+  # (variable AUTOFIX_APP_CLIENT_ID, secret AUTOFIX_APP_PRIVATE_KEY; see docs/BUILD.md).
+  autofix:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      vars.AUTOFIX_APP_CLIENT_ID != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv run poe install-deps
+
+      - name: Apply ruff fixes and format
+        continue-on-error: true  # unfixable findings are reported by the lint job
+        run: uv run poe lint-fix
+
+      - name: Check for changes
+        id: diff
+        run: git diff --quiet && echo "changed=false" >> "$GITHUB_OUTPUT" || echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      # Created only after the PR's code has run, and only when there is something to commit.
+      - name: Create the app token
+        if: steps.diff.outputs.changed == 'true'
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.AUTOFIX_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOFIX_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+
+      - name: Commit the fixes to the PR branch
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          additions=$(git diff -z --name-only | while IFS= read -r -d '' f; do
+            jq -n --arg path "$f" --arg contents "$(base64 -w0 "$f")" '{path: $path, contents: $contents}'
+          done | jq -s .)
+          # expectedHeadOid: refuse if the branch moved since this run started
+          jq -n --arg nwo "$GITHUB_REPOSITORY" --arg branch "$BRANCH" --arg oid "$HEAD_SHA" \
+            --argjson additions "$additions" '{
+              query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+              variables: {input: {
+                branch: {repositoryNameWithOwner: $nwo, branchName: $branch},
+                expectedHeadOid: $oid,
+                message: {headline: "style: apply ruff fixes and format (CI autofix)"},
+                fileChanges: {additions: $additions}
+              }}
+            }' | gh api graphql --input -
+          echo "::notice::Committed ruff fixes to $BRANCH; CI runs again on the new commit"
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: "3.12"
+
+      # jactionlint for its prek hook, at the .mise.toml pin
+      - name: Set up jactionlint
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92  # v5.5.0
+        with:
+          install_args: jactionlint
+
+      - name: Install dependencies
+        run: uv run poe install-deps
+
+      - name: Lint (ruff + prek hooks)
+        env:
+          # Push-to-main runs are checked out on main; this hook only guards local commits.
+          # uv-audit runs in its own non-blocking step below.
+          SKIP: no-commit-to-branch,uv-audit
+        run: uv run poe test-lint-check
+
+      - name: Type check
+        run: uv run poe test-type
+
+      - name: Generated models are current
+        run: uv run poe api-types-check
+
+      - name: Dependency vulnerability audit (non-blocking)
+        continue-on-error: true
+        run: uv run poe test-audit
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       matrix:
         python-version: ["3.12", "3.13", "3.14", "3.15"]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up uv and Python
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
 
       - name: Install dependencies
         run: uv run poe install-deps
 
-      - name: Run all CI checks (lint + type + pytest)
-        env:
-          # Push-to-main runs are checked out on main; this hook only guards local commits.
-          # uv-audit runs in its own non-blocking step below.
-          SKIP: no-commit-to-branch,uv-audit
-        run: uv run poe test-all
-
-      - name: Dependency vulnerability audit (non-blocking)
-        if: matrix.python-version == '3.12'
-        continue-on-error: true
-        run: uv run poe test-audit
+      - name: Pytest
+        run: uv run poe test-pytest

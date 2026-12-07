@@ -4,23 +4,29 @@ This project uses **layered tooling** with clear responsibilities:
 
 - **`uv`** — Package manager and virtual environments
 - **`poe`** (poethepoet) — Python task orchestration
-- **`prek`** — Pre-commit hooks (file validation, formatting, security)
+- **`prek`** — Pre-commit hooks (file validation, formatting, security, workflow lint)
+- **`mise`** — Pins the tools that are not Python packages: `jactionlint` (and `uv`) in `.mise.toml`
 - **GitHub Actions** — Thin CI/CD layer that calls `poe`
 
 ## Quick Start
 
 ```bash
+mise install              # jactionlint (prek hook) and uv, at the .mise.toml pins
 uv run poe install-deps   # Install all dev dependencies and optional extras (incl. CLI)
-uv run poe test-all       # Run all CI checks: lint + type + pytest
+uv run poe test-all       # Run all checks: lint (auto-fix) + type + models + pytest
 ```
 
 ## Architecture
 
 ```
-GitHub Actions  →  uv run poe test-all  →  ┬─→ test-lint   (ruff check --fix, ruff format, prek)
-                                            ├─→ test-type   (ty)
-                                            └─→ test-pytest (pytest, 80% coverage gate)
+ci.yml  autofix job (same-repo PRs)   →  lint-fix, commit the changes to the PR branch (CI then runs on that commit)
+ci.yml  lint job (Python 3.12)        →  test-lint-check (ruff check, ruff format --diff, prek)
+                                      →  test-type       (ty)
+                                      →  api-types-check (generated models are current)
+ci.yml  test job (Python 3.12–3.15)   →  test-pytest     (pytest, 80% coverage gate)
 ```
+
+`uv run poe test-ci` runs the same four tasks in one go locally.
 
 ## Available poe Tasks
 
@@ -33,12 +39,15 @@ uv run poe install-deps   # uv sync --all-groups --all-extras
 
 ### Checks
 ```bash
-uv run poe test-lint      # ruff check --fix + ruff format on src/ tests/, then prek on all files
+uv run poe lint-fix       # ruff check --fix + ruff format on src/ tests/ (the CI autofix job runs this)
+uv run poe test-lint      # lint-fix, then prek on all files
+uv run poe test-lint-check  # check-only: ruff check + ruff format --diff, then prek; fails instead of fixing
 uv run poe test-type      # ty check src/
 uv run poe test-audit     # uv audit: known vulnerabilities in uv.lock (also a prek hook; CI skips the hook and runs this as a non-blocking step)
 uv run poe test-pytest    # pytest in parallel, fails under 80% coverage
 uv run poe test-cov       # pytest + HTML coverage report in htmlcov/
-uv run poe test-all       # test-lint → test-type → test-pytest (what CI runs)
+uv run poe test-all       # test-lint → test-type → api-types-check → test-pytest (run before finishing a change)
+uv run poe test-ci        # test-lint-check → test-type → api-types-check → test-pytest (what CI runs)
 ```
 
 ### Live smoke tests
@@ -72,13 +81,16 @@ uv run poe version-minor  # (or patch/major) — required first
 uv run poe release
 ```
 
-`release` runs `test-all`, commits the version bump, tags `vX.Y.Z`, builds, pushes the branch **and the tag**, and opens a PR to `main`.
-Pushing a `v*` tag triggers `publish.yml`, which publishes to PyPI immediately — before the PR is reviewed or merged.
-To publish only after merge, bump and commit normally, then tag `main` after merging:
+After the release PR is merged:
 
 ```bash
-git tag vX.Y.Z && git push origin vX.Y.Z
+git switch main && git pull
+uv run poe release-tag    # tag vX.Y.Z on main and push it: this publishes to PyPI
 ```
+
+`release` runs `test-all`, commits the version bump, pushes the branch and opens a PR to `main`. It does not tag.
+`release-tag` refuses unless you are on `main` with a clean tree, `HEAD` equals `origin/main`, and the tag does not exist yet. It then pushes `vX.Y.Z`, which triggers `publish.yml`.
+`publish.yml` also refuses a tag whose commit is not on `main` or whose name does not match the version in `pyproject.toml`.
 
 ### API specs
 ```bash
@@ -98,13 +110,13 @@ Bunny often leaves `info.version` unchanged when a spec changes, so compare hash
 
 Configuration is in `.pre-commit-config.yaml` (pre-commit format, so Dependabot bumps hook `rev`s weekly after a 3-day cooldown; local hooks are skipped).
 
-**Code Quality (ruff):** `ruff --fix`, `ruff-format`
+**Code Quality (ruff):** `ruff check --fix`, `ruff format`. Local hooks that run `uv run ruff`, so the version is the one in `uv.lock`
 
 **File Validation:** `check-json`, `check-toml`, `check-yaml`, `check-xml`, `check-vcs-permalinks`, `check-symlinks`, `destroyed-symlinks`, `mixed-line-ending` (LF)
 
 **Security / Safety:** `detect-private-key`, `check-merge-conflict`, `no-commit-to-branch` (blocks direct commits to `main`), `uv-audit` (`uv audit --locked` when `uv.lock`/`pyproject.toml` change; needs network, and uv's audit command is still experimental)
 
-**GitHub config:** `check-dependabot`, `check-github-workflows`
+**GitHub config:** `check-dependabot`, `check-github-workflows` (schemas), `jactionlint` (workflow lint; `default` profile, config in `.github/jactionlint.yaml`), `zizmor` (Actions security audit, offline; config in `.github/zizmor.yml`). Both accept the 3-day Dependabot cooldown, which matches `exclude-newer`. jactionlint must be on PATH: it is pinned in `.mise.toml` (`mise install`), and CI installs it with `jdx/mise-action`
 
 ```bash
 uv run prek run                # Staged files only (what git hooks run)
@@ -119,9 +131,36 @@ uv run prek install            # Install the git pre-commit hook
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
-| `ci.yml` | Push/PR to `main` | `uv run poe install-deps` + `uv run poe test-all` (matrix: Python 3.12–3.15) |
-| `publish.yml` | Push of a `v*` tag | Build and publish to PyPI via OIDC trusted publishing |
-| `dependabot-auto-merge.yml` | Dependabot PRs | Auto-merge dev dependency updates (`chore(deps-dev)`); production deps, GitHub Actions (`ci`) and prek hook (`chore(hooks)`) updates need manual review |
+| `ci.yml` | Push/PR to `main` | `autofix` job (PRs from this repo, not Dependabot; needs the autofix app below): runs `lint-fix` and commits any changes to the PR branch with the app's token through the GitHub API (a verified commit), which starts CI on that commit; fork PRs get the diff in the `lint` job log instead. `lint` job (3.12): `test-lint-check`, `test-type`, `api-types-check`, non-blocking `test-audit`. `test` job (matrix 3.12–3.15): `test-pytest` |
+| `publish.yml` | Push of a `v*` tag (`release-tag`) | Check the tag is on `main` and matches the version, build, publish to PyPI via OIDC trusted publishing |
+| `api-specs.yml` | Weekly (Monday) and manual | `uv run poe api-specs-check`: fails when Bunny's published specs differ from `docs/apis/`; then run `api-specs` locally |
+
+All actions are pinned to commit SHAs. `jactionlint` (a prek hook) checks the workflows with its `default` profile; `.github/jactionlint.yaml` keeps the Dependabot cooldown at 3 days to match `[tool.uv] exclude-newer`. To update the pins: `jactionlint update --diff --freeze`, then `--apply`.
+
+## Repository security settings
+
+These live in GitHub's settings, not in the repo; this list is the record. Check them with `gh api repos/yolabingo/bunny-cdn-python-sdk` and the endpoints below.
+
+| Setting | Value |
+|---|---|
+| Rulesets: `main` | No deletion or force push; signed commits; changes through a PR (no approval needed); required checks `lint` and `test (3.12)`–`test (3.15)` from GitHub Actions; updates restricted, so only the owner (admin bypass, through a PR) can merge. Dependabot PRs are merged by hand |
+| Rulesets: `release tags` | `refs/tags/v*` can't be created, moved or deleted except by an admin, so a workflow token can't publish a release |
+| Environment `pypi` | Deploys only from `v*` tags |
+| Actions | Only GitHub-owned actions plus `astral-sh/setup-uv`, `jdx/mise-action`, `pypa/gh-action-pypi-publish`; every action must be pinned to a full commit SHA; workflow token read-only by default and may not approve PRs; outside contributors' runs need approval |
+| Code security | Secret scanning with push protection, Dependabot alerts and security updates, CodeQL default setup (`actions`, `python`), private vulnerability reporting ([SECURITY.md](../SECURITY.md)) |
+
+### Autofix GitHub App
+
+The `autofix` job pushes with a GitHub App token, not `GITHUB_TOKEN`: a `GITHUB_TOKEN` commit starts no workflow run, so the required checks would never run on the fixed commit. Until the app is set up, the job is skipped. One-time setup:
+
+1. Create a GitHub App (Settings → Developer settings → GitHub Apps → New): any name, homepage the repo URL, **Webhook off**, repository permission **Contents: Read and write** (Metadata: read is added automatically), "Only on this account".
+2. Generate a private key, and note the app's **Client ID**.
+3. Install the app on this repository only.
+4. Store them: `gh variable set AUTOFIX_APP_CLIENT_ID --body <client id>` and `gh secret set AUTOFIX_APP_PRIVATE_KEY < key.pem`; then delete the local key file.
+
+The app gets no bypass on the `main` ruleset: it can write PR branches, never `main`.
+
+Adding a third-party action means adding it to the allowed list (`actions/permissions/selected-actions`) as well as pinning it. Renaming a CI job means updating the `main` ruleset's required checks.
 
 ## Coverage Reports
 
@@ -138,7 +177,11 @@ Install: https://github.com/astral-sh/uv
 ### `ty` reports `Cannot resolve imported module typer`
 The CLI extra isn't installed. Run `uv run poe install-deps`.
 
+### prek reports `jactionlint` not found
+The jactionlint hook needs the binary on PATH. Run `mise install` (it is pinned in `.mise.toml`).
+
 ### Lock file conflicts
+Take either side of `uv.lock`, then regenerate it without upgrading anything:
 ```bash
-uv lock --upgrade
+uv lock
 ```

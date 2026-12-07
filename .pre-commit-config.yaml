@@ -19,15 +19,28 @@ repos:
       - id: no-commit-to-branch
         args: ["--branch", "main"]
 
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.5
-    hooks:
-      - id: ruff
-        args: ["--fix"]
-      - id: ruff-format
-
   - repo: local
     hooks:
+      # ruff from uv.lock, so the hooks and `uv run ruff` never differ in version.
+      - id: ruff
+        name: ruff check
+        entry: uv run ruff check --fix --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+      # Needs jactionlint on PATH: pinned in .mise.toml. Rule profile in .github/jactionlint.yaml.
+      - id: jactionlint
+        name: jactionlint (GitHub Actions)
+        entry: jactionlint
+        language: system
+        files: ^\.github/(workflows/.*\.ya?ml|dependabot\.ya?ml|jactionlint\.yaml)$
+        pass_filenames: false
       # Runs when deps change, and on every `prek run --all-files` (so test-lint / test-all / CI).
       - id: uv-audit
         name: uv audit (dependency vulnerabilities)
@@ -36,8 +49,14 @@ repos:
         files: ^(uv\.lock|pyproject\.toml)$
         pass_filenames: false
 
+  # GitHub Actions security audit; config in .github/zizmor.yml. Offline by default.
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor
+
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: 0.39.0
+    rev: 0.40.0
     hooks:
       - id: check-dependabot
       - id: check-github-workflows

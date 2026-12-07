@@ -29,7 +29,7 @@ def test_json_file_writes_temp_file_and_prints_path(runner) -> None:
         assert path.name.startswith("bunnycdn-partner-customer-get-")
         assert path.suffix == ".json"
         assert "secret-id" not in path.name  # argument values stay out of the name
-        assert json.loads(path.read_text()) == _OVERVIEW
+        assert json.loads(path.read_text(encoding="utf-8")) == _OVERVIEW
     finally:
         path.unlink()
 
