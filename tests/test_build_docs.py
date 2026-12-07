@@ -14,6 +14,7 @@ _BUILD_MD = (_ROOT / "docs/BUILD.md").read_text(encoding="utf-8")
 _DOCUMENTED = set(re.findall(r"uv run poe ([a-z][\w-]*)", _BUILD_MD))
 
 
+
 def test_every_task_is_documented() -> None:
     assert not _TASKS - _DOCUMENTED, f"missing from docs/BUILD.md: {sorted(_TASKS - _DOCUMENTED)}"
 
