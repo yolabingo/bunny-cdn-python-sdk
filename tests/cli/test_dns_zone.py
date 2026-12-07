@@ -20,124 +20,73 @@ def _mock_exc(cls: type, status_code: int = 400, message: str = "err") -> object
 
 
 # ---------------------------------------------------------------------------
-# list
+# list / get / create
 # ---------------------------------------------------------------------------
 
+CREATED = {**DNS_ZONE, "Domain": "newzone.com"}
+CASES = [
+    ("list", "iter_dns_zones", DNS_ZONE, True, "example.com", BunnyAuthenticationError, 401, None),
+    ("get 10", "get_dns_zone", DNS_ZONE, False, "example.com", BunnyNotFoundError, 404, None),
+    (
+        "create --domain newzone.com",
+        "create_dns_zone",
+        CREATED,
+        False,
+        "newzone.com",
+        BunnyAPIError,
+        422,
+        {"Domain": "newzone.com"},
+    ),
+]
+IDS = [c[0] for c in CASES]
 
-def test_dns_zone_list_success(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        mock_client = MagicMock()
-        MockClient.return_value = mock_client
-        mock_client.iter_dns_zones.return_value = iter([DNS_ZONE])
-        result = runner.invoke(app, ["--api-key", "k", "dns-zone", "list"])
+
+def _invoke(runner, args: str, *, json_mode: bool = False, key: bool = True):
+    argv = (["--api-key", "k"] if key else []) + (["--output-format", "json"] if json_mode else [])
+    return runner.invoke(app, [*argv, "dns-zone", *args.split()])
+
+
+def _ret(ret, is_iter):
+    return iter([ret]) if is_iter else ret
+
+
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_crud_success(runner, case) -> None:
+    args, method, ret, is_iter, needle, _exc, _status, call_kw = case
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
+        getattr(MockClient.return_value, method).return_value = _ret(ret, is_iter)
+        result = _invoke(runner, args)
     assert result.exit_code == 0
-    assert "example.com" in result.output
+    assert needle in result.output
+    if call_kw:
+        getattr(MockClient.return_value, method).assert_called_once_with(**call_kw)
 
 
-def test_dns_zone_list_error(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        mock_client = MagicMock()
-        MockClient.return_value = mock_client
-        mock_client.iter_dns_zones.side_effect = _mock_exc(BunnyAuthenticationError, 401)
-        result = runner.invoke(app, ["--api-key", "k", "dns-zone", "list"])
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_crud_error(runner, case) -> None:
+    args, method, _ret, _is_iter, _needle, exc, status, _call_kw = case
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
+        getattr(MockClient.return_value, method).side_effect = _mock_exc(exc, status)
+        result = _invoke(runner, args)
     assert result.exit_code == 1
 
 
-def test_dns_zone_list_json(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        mock_client = MagicMock()
-        MockClient.return_value = mock_client
-        mock_client.iter_dns_zones.return_value = iter([DNS_ZONE])
-        result = runner.invoke(
-            app, ["--api-key", "k", "--output-format", "json", "dns-zone", "list"]
-        )
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_crud_missing_auth(runner, case) -> None:
+    args = case[0]
+    assert _invoke(runner, args, key=False).exit_code == 1
+
+
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_crud_json(runner, case) -> None:
+    args, method, ret, is_iter, _needle, _exc, _status, call_kw = case
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
+        getattr(MockClient.return_value, method).return_value = _ret(ret, is_iter)
+        result = _invoke(runner, args, json_mode=True)
     assert result.exit_code == 0
-    parsed = json.loads(result.output)
-    assert isinstance(parsed, list)
-    assert parsed[0]["Domain"] == "example.com"
-
-
-def test_dns_zone_list_missing_auth(runner) -> None:
-    result = runner.invoke(app, ["dns-zone", "list"])
-    assert result.exit_code == 1
-
-
-# ---------------------------------------------------------------------------
-# get
-# ---------------------------------------------------------------------------
-
-
-def test_dns_zone_get_success(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        MockClient.return_value.get_dns_zone.return_value = DNS_ZONE
-        result = runner.invoke(app, ["--api-key", "k", "dns-zone", "get", "10"])
-    assert result.exit_code == 0
-    assert "example.com" in result.output
-
-
-def test_dns_zone_get_not_found(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        MockClient.return_value.get_dns_zone.side_effect = _mock_exc(BunnyNotFoundError, 404)
-        result = runner.invoke(app, ["--api-key", "k", "dns-zone", "get", "999"])
-    assert result.exit_code == 1
-
-
-def test_dns_zone_get_json(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        MockClient.return_value.get_dns_zone.return_value = DNS_ZONE
-        result = runner.invoke(
-            app, ["--api-key", "k", "--output-format", "json", "dns-zone", "get", "10"]
-        )
-    assert result.exit_code == 0
-    parsed = json.loads(result.output)
-    assert parsed["Id"] == 10
-
-
-# ---------------------------------------------------------------------------
-# create
-# ---------------------------------------------------------------------------
-
-
-def test_dns_zone_create_success(runner) -> None:
-    created = {**DNS_ZONE, "Domain": "newzone.com"}
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        MockClient.return_value.create_dns_zone.return_value = created
-        result = runner.invoke(
-            app, ["--api-key", "k", "dns-zone", "create", "--domain", "newzone.com"]
-        )
-    assert result.exit_code == 0
-    assert "newzone.com" in result.output
-    MockClient.return_value.create_dns_zone.assert_called_once_with(Domain="newzone.com")
-
-
-def test_dns_zone_create_error(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        MockClient.return_value.create_dns_zone.side_effect = _mock_exc(BunnyAPIError, 422)
-        result = runner.invoke(app, ["--api-key", "k", "dns-zone", "create", "--domain", "bad.com"])
-    assert result.exit_code == 1
-
-
-def test_dns_zone_create_json(runner) -> None:
-    created = {**DNS_ZONE, "Domain": "newzone.com"}
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        MockClient.return_value.create_dns_zone.return_value = created
-        result = runner.invoke(
-            app,
-            [
-                "--api-key",
-                "k",
-                "--output-format",
-                "json",
-                "dns-zone",
-                "create",
-                "--domain",
-                "newzone.com",
-            ],
-        )
-    assert result.exit_code == 0
-    parsed = json.loads(result.output)
-    assert parsed["Domain"] == "newzone.com"
-    MockClient.return_value.create_dns_zone.assert_called_once_with(Domain="newzone.com")
+    assert json.loads(result.output) == ([ret] if is_iter else ret)
+    if call_kw:
+        getattr(MockClient.return_value, method).assert_called_once_with(**call_kw)
 
 
 # ---------------------------------------------------------------------------
@@ -146,7 +95,7 @@ def test_dns_zone_create_json(runner) -> None:
 
 
 def test_dns_zone_delete_with_yes(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_dns_zone.return_value = DNS_ZONE
         MockClient.return_value.delete_dns_zone.return_value = {}
         result = runner.invoke(app, ["--api-key", "k", "dns-zone", "delete", "10", "--yes"])
@@ -156,14 +105,14 @@ def test_dns_zone_delete_with_yes(runner) -> None:
 
 
 def test_dns_zone_delete_prompt_aborted(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_dns_zone.return_value = DNS_ZONE
         result = runner.invoke(app, ["--api-key", "k", "dns-zone", "delete", "10"], input="n\n")
     assert result.exit_code != 0
 
 
 def test_dns_zone_delete_not_found(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_dns_zone.side_effect = _mock_exc(BunnyNotFoundError, 404)
         result = runner.invoke(app, ["--api-key", "k", "dns-zone", "delete", "999", "--yes"])
     assert result.exit_code == 1
@@ -175,7 +124,7 @@ def test_dns_zone_delete_not_found(runner) -> None:
 
 
 def test_dns_zone_record_add_success(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.add_dns_record.return_value = DNS_RECORD
         result = runner.invoke(
             app,
@@ -202,7 +151,7 @@ def test_dns_zone_record_add_success(runner) -> None:
 
 
 def test_dns_zone_record_add_error(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.add_dns_record.side_effect = _mock_exc(BunnyAPIError, 422)
         result = runner.invoke(
             app,
@@ -225,7 +174,7 @@ def test_dns_zone_record_add_error(runner) -> None:
 
 
 def test_dns_zone_record_add_json(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.add_dns_record.return_value = DNS_RECORD
         result = runner.invoke(
             app,
@@ -261,7 +210,7 @@ def _add(runner, *args: str, fmt: tuple[str, ...] = ()):
 
 
 def test_dns_zone_record_add_mx_priority(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.add_dns_record.return_value = DNS_RECORD
         result = _add(runner, "--type", "MX", "--value", "mail.example.com", "--priority", "10")
     assert result.exit_code == 0
@@ -271,7 +220,7 @@ def test_dns_zone_record_add_mx_priority(runner) -> None:
 
 
 def test_dns_zone_record_add_srv_all_fields(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.add_dns_record.return_value = DNS_RECORD
         result = _add(
             runner, "--type", "srv", "--value", "sip.example.com",
@@ -293,7 +242,7 @@ def test_dns_zone_record_add_srv_all_fields(runner) -> None:
     ],
 )
 def test_dns_zone_record_add_requires_fields(runner, args, missing) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         result = _add(runner, *args, "--value", "x.example.com")
     assert result.exit_code == 2
     assert f"Invalid value for {missing}" in re.sub(r"\x1b\[[0-9;]*m", "", result.output)
@@ -302,7 +251,7 @@ def test_dns_zone_record_add_requires_fields(runner, args, missing) -> None:
 
 @pytest.mark.parametrize("flag", ["--priority", "--weight", "--port"])
 def test_dns_zone_record_add_rejects_srv_fields_on_a(runner, flag) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         result = _add(runner, "--type", "A", "--value", "1.2.3.4", flag, "1")
     assert result.exit_code == 2
     assert "does not apply to A" in re.sub(r"\x1b\[[0-9;]*m", "", result.output)
@@ -310,7 +259,7 @@ def test_dns_zone_record_add_rejects_srv_fields_on_a(runner, flag) -> None:
 
 
 def test_dns_zone_record_add_rejects_weight_on_mx(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient"):
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True):
         result = _add(
             runner, "--type", "MX", "--value", "m.example.com", "--priority", "1", "--weight", "1"
         )
@@ -318,7 +267,7 @@ def test_dns_zone_record_add_rejects_weight_on_mx(runner) -> None:
 
 
 def test_dns_zone_record_add_negative_priority(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient"):
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True):
         result = _add(runner, "--type", "MX", "--value", "m.example.com", "--priority", "-1")
     assert result.exit_code == 2
 
@@ -337,7 +286,7 @@ RECORDS = [
 
 
 def _list(runner, records, *fmt: str):
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_dns_zone.return_value = {**DNS_ZONE, "Records": records}
         result = runner.invoke(app, ["--api-key", "k", *fmt, "dns-zone", "record", "list", "10"])
     MockClient.return_value.get_dns_zone.assert_called_once_with(10)
@@ -378,7 +327,7 @@ def test_dns_zone_record_list_json(runner) -> None:
 
 
 def test_dns_zone_record_list_error(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_dns_zone.side_effect = _mock_exc(BunnyNotFoundError, 404)
         result = runner.invoke(app, ["--api-key", "k", "dns-zone", "record", "list", "10"])
     assert result.exit_code == 1
@@ -392,7 +341,7 @@ def test_dns_zone_record_list_error(runner) -> None:
 def test_dns_zone_record_update_success(runner) -> None:
     zone_with_record = {**DNS_ZONE, "Records": [DNS_RECORD]}
     updated_record = {**DNS_RECORD, "Value": "5.6.7.8"}
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_dns_zone.return_value = zone_with_record
         MockClient.return_value.update_dns_record.return_value = updated_record
         result = runner.invoke(
@@ -416,7 +365,7 @@ def test_dns_zone_record_update_success(runner) -> None:
 def test_dns_zone_record_update_json(runner) -> None:
     zone_with_record = {**DNS_ZONE, "Records": [DNS_RECORD]}
     updated_record = {**DNS_RECORD, "Value": "5.6.7.8"}
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_dns_zone.return_value = zone_with_record
         MockClient.return_value.update_dns_record.return_value = updated_record
         result = runner.invoke(
@@ -455,7 +404,7 @@ def test_dns_zone_record_update_malformed_set(runner) -> None:
 
 
 def test_dns_zone_record_delete_with_yes(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.delete_dns_record.return_value = {}
         result = runner.invoke(
             app,
@@ -467,7 +416,7 @@ def test_dns_zone_record_delete_with_yes(runner) -> None:
 
 
 def test_dns_zone_record_delete_prompt_aborted(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient"):
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True):
         result = runner.invoke(
             app,
             ["--api-key", "k", "dns-zone", "record", "delete", "10", "99"],
@@ -477,7 +426,7 @@ def test_dns_zone_record_delete_prompt_aborted(runner) -> None:
 
 
 def test_record_add_maps_type_name_and_rejects_unknown(runner) -> None:
-    with patch("bunny_cdn_sdk.cli._dns_zone.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.cli._dns_zone.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.add_dns_record.return_value = DNS_RECORD
         base = ["--api-key", "k", "dns-zone", "record", "add", "10", "--name", "w", "--value", "v"]
         ok = runner.invoke(app, [*base, "--type", "cname"])
@@ -500,7 +449,7 @@ _ADD = ["--api-key", "k", "dns-zone", "record", "add", "10", "--name", "w"]
     ],
 )
 def test_record_add_accepts_valid_values(runner, type_, value, sent) -> None:
-    with patch("bunny_cdn_sdk.cli._dns_zone.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.cli._dns_zone.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.add_dns_record.return_value = DNS_RECORD
         result = runner.invoke(app, [*_ADD, "--type", type_, "--value", value])
     assert result.exit_code == 0, result.output
@@ -512,7 +461,7 @@ def test_record_add_accepts_valid_values(runner, type_, value, sent) -> None:
     [("A", "999.1.1.1"), ("A", "2001:db8::1"), ("AAAA", "1.2.3.4"), ("A", "example.com")],
 )
 def test_record_add_rejects_bad_ips(runner, type_, value) -> None:
-    with patch("bunny_cdn_sdk.cli._dns_zone.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.cli._dns_zone.core.CoreClient", autospec=True) as MockClient:
         result = runner.invoke(app, [*_ADD, "--type", type_, "--value", value])
     assert result.exit_code != 0
     assert "must be an IPv" in result.output
@@ -521,7 +470,7 @@ def test_record_add_rejects_bad_ips(runner, type_, value) -> None:
 
 def _update(runner, *sets: str):
     zone = {**DNS_ZONE, "Records": [DNS_RECORD]}  # an A record
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_dns_zone.return_value = zone
         MockClient.return_value.update_dns_record.return_value = DNS_RECORD
         args = [a for s in sets for a in ("--set", s)]

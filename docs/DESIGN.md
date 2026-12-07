@@ -56,7 +56,6 @@ src/bunny_cdn_sdk/
     __init__.py          # Public re-exports
     _client.py           # Base HTTP client (auth, error mapping, context manager)
     _exceptions.py       # Exception hierarchy
-    _types.py            # TypedDict definitions (pagination envelopes)
     _pagination.py       # Page/item iterators
     _retry.py            # RetryTransport (composable httpx2 transport)
     _log.py              # structlog logger over stdlib `bunny_cdn_sdk`, secret redaction
@@ -515,7 +514,7 @@ core = CoreClient(api_key="account-key", client=client)
 
 1. `_exceptions.py` — no deps, test immediately
 2. `_client.py` — `_BaseClient` with sync `httpx2.Client`, error mapping, context manager
-3. `_types.py` — `PaginatedResponse` TypedDict; `models/` — generated spec TypedDicts; `_typecheck.py` — DEBUG-only response check
+3. `models/` — generated spec TypedDicts; `_typecheck.py` — DEBUG-only response check
 4. `_pagination.py` — iterators
 5. `_retry.py` — `RetryTransport`
 6. `storage.py` — simplest surface (4 operations, no pagination), validates base client design

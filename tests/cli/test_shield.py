@@ -75,7 +75,7 @@ def _invoke(runner, args: str, *, json_mode: bool = False, key: bool = True, std
 
 @pytest.mark.parametrize(("args", "method", "pos", "is_iter"), CASES)
 def test_success(runner, args, method, pos, is_iter) -> None:
-    with patch("bunny_cdn_sdk.shield.ShieldClient") as M:
+    with patch("bunny_cdn_sdk.shield.ShieldClient", autospec=True) as M:
         c = M.return_value
         getattr(c, method).return_value = iter([ROW]) if is_iter else {"data": ROW}
         result = _invoke(runner, args)
@@ -87,7 +87,7 @@ def test_success(runner, args, method, pos, is_iter) -> None:
 
 @pytest.mark.parametrize(("args", "method", "pos", "is_iter"), CASES)
 def test_error(runner, args, method, pos, is_iter) -> None:
-    with patch("bunny_cdn_sdk.shield.ShieldClient") as M:
+    with patch("bunny_cdn_sdk.shield.ShieldClient", autospec=True) as M:
         getattr(M.return_value, method).side_effect = _exc()
         assert _invoke(runner, args).exit_code == 1
 
@@ -99,7 +99,7 @@ def test_missing_auth(runner, args, method, pos, is_iter) -> None:
 
 @pytest.mark.parametrize(("args", "method", "pos", "is_iter"), CASES[:4])
 def test_json(runner, args, method, pos, is_iter) -> None:
-    with patch("bunny_cdn_sdk.shield.ShieldClient") as M:
+    with patch("bunny_cdn_sdk.shield.ShieldClient", autospec=True) as M:
         getattr(M.return_value, method).return_value = iter([ROW]) if is_iter else {"data": ROW}
         result = _invoke(runner, args, json_mode=True)
     assert result.exit_code == 0
@@ -107,7 +107,7 @@ def test_json(runner, args, method, pos, is_iter) -> None:
 
 
 def test_set_values_json_parsed(runner) -> None:
-    with patch("bunny_cdn_sdk.shield.ShieldClient") as M:
+    with patch("bunny_cdn_sdk.shield.ShieldClient", autospec=True) as M:
         c = M.return_value
         c.create_custom_waf_rule.return_value = {"data": ROW}
         result = _invoke(
@@ -125,7 +125,7 @@ def test_set_values_json_parsed(runner) -> None:
     [("ignore", 0), ("log-only", 1), ("disable-rule", 2), ("LOG-ONLY", 1), ("Ignore", 0), ("2", 2)],
 )
 def test_review_action(runner, action, code) -> None:
-    with patch("bunny_cdn_sdk.shield.ShieldClient") as M:
+    with patch("bunny_cdn_sdk.shield.ShieldClient", autospec=True) as M:
         c = M.return_value
         c.review_triggered_waf_rule.return_value = {"data": ROW}
         result = _invoke(runner, f"waf review 1 r1 --action {action}")
@@ -135,7 +135,7 @@ def test_review_action(runner, action, code) -> None:
 
 @pytest.mark.parametrize("action", ["bogus", "3"])
 def test_review_action_invalid(runner, action) -> None:
-    with patch("bunny_cdn_sdk.shield.ShieldClient") as M:
+    with patch("bunny_cdn_sdk.shield.ShieldClient", autospec=True) as M:
         result = _invoke(runner, f"waf review 1 r1 --action {action}")
     assert result.exit_code == 2
     assert "disable-rule" in result.output  # the choices are listed
@@ -144,7 +144,7 @@ def test_review_action_invalid(runner, action) -> None:
 
 @pytest.mark.parametrize(("args", "method", "pos"), DELETES)
 def test_delete(runner, args, method, pos) -> None:
-    with patch("bunny_cdn_sdk.shield.ShieldClient") as M:
+    with patch("bunny_cdn_sdk.shield.ShieldClient", autospec=True) as M:
         result = _invoke(runner, args + " --yes")
     assert result.exit_code == 0
     assert getattr(M.return_value, method).call_args.args == tuple(pos)
@@ -153,7 +153,7 @@ def test_delete(runner, args, method, pos) -> None:
 
 @pytest.mark.parametrize(("args", "method", "pos"), DELETES)
 def test_delete_declined(runner, args, method, pos) -> None:
-    with patch("bunny_cdn_sdk.shield.ShieldClient") as M:
+    with patch("bunny_cdn_sdk.shield.ShieldClient", autospec=True) as M:
         result = _invoke(runner, args, stdin="n\n")
     assert result.exit_code == 1
     getattr(M.return_value, method).assert_not_called()
@@ -161,6 +161,6 @@ def test_delete_declined(runner, args, method, pos) -> None:
 
 @pytest.mark.parametrize(("args", "method", "pos"), DELETES)
 def test_delete_error(runner, args, method, pos) -> None:
-    with patch("bunny_cdn_sdk.shield.ShieldClient") as M:
+    with patch("bunny_cdn_sdk.shield.ShieldClient", autospec=True) as M:
         getattr(M.return_value, method).side_effect = _exc()
         assert _invoke(runner, args + " -y").exit_code == 1

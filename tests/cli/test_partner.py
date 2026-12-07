@@ -48,7 +48,7 @@ def _invoke(runner, args: str, *, global_args: tuple[str, ...] = ("--api-key", "
 
 @pytest.mark.parametrize(("args", "method", "pos", "ret"), CASES)
 def test_success(runner, args, method, pos, ret) -> None:
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         c = M.return_value
         getattr(c, method).return_value = ret
         result = _invoke(runner, args)
@@ -61,7 +61,7 @@ def test_success(runner, args, method, pos, ret) -> None:
 
 @pytest.mark.parametrize(("args", "method", "pos", "ret"), CASES)
 def test_error(runner, args, method, pos, ret) -> None:
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         getattr(M.return_value, method).side_effect = _exc()
         assert _invoke(runner, args).exit_code == 1
 
@@ -75,7 +75,7 @@ def test_missing_auth(runner, args, method, pos, ret) -> None:
 
 
 def test_partner_key_wins(runner) -> None:
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         M.return_value.get_contract.return_value = ROW
         result = _invoke(
             runner, "contract", global_args=("--api-key", "a", "--partner-api-key", "p")
@@ -85,7 +85,7 @@ def test_partner_key_wins(runner) -> None:
 
 
 def test_falls_back_to_api_key(runner) -> None:
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         M.return_value.get_contract.return_value = ROW
         assert _invoke(runner, "contract", global_args=("--api-key", "a")).exit_code == 0
     assert M.call_args.kwargs == {"api_key": "a"}
@@ -93,14 +93,14 @@ def test_falls_back_to_api_key(runner) -> None:
 
 def test_partner_key_from_env(runner) -> None:
     runner.env["BUNNY_PARTNER_API_KEY"] = "envp"
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         M.return_value.get_contract.return_value = ROW
         assert _invoke(runner, "contract", global_args=()).exit_code == 0
     assert M.call_args.kwargs == {"api_key": "envp"}
 
 
 def test_json(runner) -> None:
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         M.return_value.list_customers.return_value = [ROW]
         result = runner.invoke(
             app, ["--api-key", "k", "--output-format", "json", "partner", "customer", "list"]
@@ -110,7 +110,7 @@ def test_json(runner) -> None:
 
 
 def test_create_options(runner) -> None:
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         c = M.return_value
         c.create_customer.return_value = ROW
         result = _invoke(
@@ -132,7 +132,7 @@ def test_create_options(runner) -> None:
 
 def test_invoice_default_path(runner, tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         M.return_value.download_invoice_pdf.return_value = b"%PDF-1"
         result = _invoke(runner, "customer invoice u1 7")
     assert result.exit_code == 0, result.output
@@ -142,7 +142,7 @@ def test_invoice_default_path(runner, tmp_path, monkeypatch) -> None:
 
 def test_invoice_explicit_path(runner, tmp_path) -> None:
     out = tmp_path / "x.pdf"
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         M.return_value.download_invoice_pdf.return_value = b"%PDF-2"
         result = _invoke(runner, f"customer invoice u1 7 --output {out}")
     assert result.exit_code == 0, result.output
@@ -151,7 +151,7 @@ def test_invoice_explicit_path(runner, tmp_path) -> None:
 
 def test_invoice_stdout(runner, tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         M.return_value.download_invoice_pdf.return_value = b"%PDF-3"
         result = _invoke(runner, "customer invoice u1 7 -o -")
     assert result.exit_code == 0, result.output
@@ -160,7 +160,7 @@ def test_invoice_stdout(runner, tmp_path, monkeypatch) -> None:
 
 
 def test_audit_filters_single_page(runner) -> None:
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         c = M.return_value
         c.get_audit_log.return_value = {"Logs": [ROW], "HasMoreData": True}
         result = _invoke(
@@ -182,7 +182,7 @@ def test_audit_filters_single_page(runner) -> None:
 
 
 def test_audit_all_uses_iterator(runner) -> None:
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         c = M.return_value
         c.iter_audit_log.return_value = iter([ROW, ROW])
         result = _invoke(runner, "customer audit u1 2026-01-31 --all --order Ascending")
@@ -214,7 +214,7 @@ def test_audit_bad_order(runner) -> None:
     ],
 )
 def test_product_names_and_ids(runner, name, pid) -> None:
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         result = _invoke(runner, f"customer product enable u1 {name}")
     assert result.exit_code == 0, result.output
     assert M.return_value.set_customer_product.call_args.args == ("u1", pid)
@@ -222,14 +222,14 @@ def test_product_names_and_ids(runner, name, pid) -> None:
 
 
 def test_product_disable_sets_false(runner) -> None:
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         _invoke(runner, "customer product disable u1 cdn")
     assert M.return_value.set_customer_product.call_args.kwargs == {"enabled": False}
 
 
 @pytest.mark.parametrize("bad", ["nope", "0", "10"])
 def test_product_invalid(runner, bad) -> None:
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         result = _invoke(runner, f"customer product enable u1 {bad}")
     assert result.exit_code == 2
     M.return_value.set_customer_product.assert_not_called()

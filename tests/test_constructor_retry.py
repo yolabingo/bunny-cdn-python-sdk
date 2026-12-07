@@ -54,24 +54,8 @@ def _fail_then_succeed_handler(fail_count: int, fail_status: int = 500):
 
 
 # ---------------------------------------------------------------------------
-# Backward compatibility — max_retries=0 default (v1.0 parity)
+# max_retries=0 default (v1.0 parity)
 # ---------------------------------------------------------------------------
-
-
-def test_core_client_default_no_retry_single_call() -> None:
-    """CoreClient(api_key) with 500 response raises BunnyServerError after 1 attempt.
-
-    max_retries=0 (default) must produce exactly 1 HTTP call — v1.0 parity.
-    """
-    handler, calls = _always_500_handler()
-    transport = httpx2.MockTransport(handler)
-    client = CoreClient("test_api_key", client=httpx2.Client(transport=transport))
-
-    with patch("time.sleep") as mock_sleep, pytest.raises(BunnyServerError):
-        client._request("GET", _CORE_URL)
-
-    assert len(calls) == 1, f"Expected 1 call, got {len(calls)}"
-    assert mock_sleep.call_count == 0, "No sleep for max_retries=0"
 
 
 def test_core_client_no_retry_transport_when_max_retries_zero() -> None:
@@ -93,22 +77,6 @@ def test_core_client_max_retries_wires_retry_transport() -> None:
     assert isinstance(client._client._transport, RetryTransport), (
         "Expected RetryTransport to be auto-wired"
     )
-
-
-def test_core_client_max_retries_2_produces_3_calls() -> None:
-    """CoreClient with max_retries=2 and always-500 transport makes 3 total calls.
-
-    1 initial + 2 retries = 3 total.
-    """
-    handler, calls = _always_500_handler()
-    transport = httpx2.MockTransport(handler)
-    retry_transport = RetryTransport(transport, max_retries=2, backoff_base=0.0)
-    client = CoreClient("test_api_key", client=httpx2.Client(transport=retry_transport))
-
-    with patch("time.sleep"), pytest.raises(BunnyServerError):
-        client._request("GET", _CORE_URL)
-
-    assert len(calls) == 3, f"Expected 3 calls (1 + 2 retries), got {len(calls)}"
 
 
 def test_core_client_constructor_max_retries_2_produces_3_calls() -> None:
@@ -149,19 +117,6 @@ def test_storage_client_max_retries_wires_retry_transport() -> None:
     assert isinstance(client._client._transport, RetryTransport), (
         "Expected RetryTransport to be auto-wired"
     )
-
-
-def test_storage_client_default_no_retry_single_call() -> None:
-    """StorageClient(zone, pwd) with 500 response raises BunnyServerError after 1 attempt."""
-    handler, calls = _always_500_handler()
-    transport = httpx2.MockTransport(handler)
-    client = StorageClient("my-zone", "test_password", client=httpx2.Client(transport=transport))
-
-    with patch("time.sleep") as mock_sleep, pytest.raises(BunnyServerError):
-        client._request("GET", _STORAGE_URL)
-
-    assert len(calls) == 1, f"Expected 1 call, got {len(calls)}"
-    assert mock_sleep.call_count == 0
 
 
 def test_storage_client_max_retries_1_produces_2_calls() -> None:

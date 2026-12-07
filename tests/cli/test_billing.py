@@ -35,7 +35,7 @@ def _mock_exc(cls: type, status_code: int = 400, message: str = "err") -> object
 
 def test_billing_success(runner) -> None:
     """billing displays key billing fields in a table."""
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_billing.return_value = _BILLING
         result = runner.invoke(app, ["--api-key", "k", "billing"])
     assert result.exit_code == 0
@@ -44,7 +44,7 @@ def test_billing_success(runner) -> None:
 
 def test_billing_shows_key_fields(runner) -> None:
     """billing --output-format json output includes all curated billing columns as keys."""
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_billing.return_value = _BILLING
         result = runner.invoke(app, ["--api-key", "k", "--output-format", "json", "billing"])
     parsed = json.loads(result.output)
@@ -59,7 +59,7 @@ def test_billing_shows_key_fields(runner) -> None:
 
 def test_billing_json_output(runner) -> None:
     """billing --output-format json outputs the raw billing dict."""
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_billing.return_value = _BILLING
         result = runner.invoke(app, ["--api-key", "k", "--output-format", "json", "billing"])
     assert result.exit_code == 0
@@ -77,7 +77,7 @@ def test_billing_missing_auth(runner) -> None:
 
 def test_billing_api_error(runner) -> None:
     """billing with API error exits 1."""
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_billing.side_effect = _mock_exc(BunnyAuthenticationError, 401)
         result = runner.invoke(app, ["--api-key", "bad", "billing"])
     assert result.exit_code == 1
@@ -85,7 +85,7 @@ def test_billing_api_error(runner) -> None:
 
 def test_billing_calls_get_billing(runner) -> None:
     """billing calls get_billing() exactly once."""
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         mc = MockClient.return_value
         mc.get_billing.return_value = _BILLING
         runner.invoke(app, ["--api-key", "k", "billing"])

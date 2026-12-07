@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import importlib
 import logging
-from typing import TypedDict, get_type_hints, is_typeddict
+from typing import Any, NotRequired, Required, TypedDict, get_type_hints, is_typeddict
 
 import pytest
 
@@ -47,6 +47,13 @@ def test_container_shape_mismatches() -> None:
     assert mismatches([], Node) == ["$: expected object Node, got list"]
     assert mismatches({}, list[int]) == ["$: expected array, got dict"]
     assert mismatches(1, None) == ["$: expected null, got int"]
+
+
+def test_any_and_required_wrappers_and_unmodelled_constructs() -> None:
+    assert mismatches(object(), Any) == []
+    assert mismatches("x", Required[int]) == ["$: expected int, got str"]
+    assert mismatches(1, NotRequired[int]) == []
+    assert mismatches(object(), tuple[int, str]) == []  # not modelled: never guessed
 
 
 def test_logs_only_at_debug(caplog: pytest.LogCaptureFixture) -> None:

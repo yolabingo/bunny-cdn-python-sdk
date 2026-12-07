@@ -39,7 +39,7 @@ def _api(cls, status):
     ],
 )
 def test_json_error(runner, exc, code, status, retryable) -> None:
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         M.return_value.get_contract.side_effect = exc
         result = runner.invoke(
             app, ["--output-format", "json", "--api-key", "k", "partner", "contract"]
@@ -67,7 +67,7 @@ def test_json_missing_key(runner) -> None:
 
 
 def test_plain_error_without_json(runner) -> None:
-    with patch("bunny_cdn_sdk.partner.PartnerClient") as M:
+    with patch("bunny_cdn_sdk.partner.PartnerClient", autospec=True) as M:
         M.return_value.get_contract.side_effect = _api(BunnyRateLimitError, 429)
         result = runner.invoke(app, ["--api-key", "k", "partner", "contract"])
     assert result.exit_code == 1

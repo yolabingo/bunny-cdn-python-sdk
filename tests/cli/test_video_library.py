@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from bunny_cdn_sdk._exceptions import BunnyAPIError, BunnyAuthenticationError, BunnyNotFoundError
 from bunny_cdn_sdk.cli import app
 
@@ -16,124 +18,82 @@ def _mock_exc(cls: type, status_code: int = 400, message: str = "err") -> object
 
 
 # ---------------------------------------------------------------------------
-# list
+# list / get / create
 # ---------------------------------------------------------------------------
 
+CREATED = {**VIDEO_LIB, "Name": "new-lib"}
+CASES = [
+    (
+        "list",
+        "iter_video_libraries",
+        VIDEO_LIB,
+        True,
+        "my-videos",
+        BunnyAuthenticationError,
+        401,
+        None,
+    ),
+    ("get 5", "get_video_library", VIDEO_LIB, False, "my-videos", BunnyNotFoundError, 404, None),
+    (
+        "create --name new-lib",
+        "create_video_library",
+        CREATED,
+        False,
+        "new-lib",
+        BunnyAPIError,
+        422,
+        {"Name": "new-lib"},
+    ),
+]
+IDS = [c[0] for c in CASES]
 
-def test_video_library_list_success(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        mock_client = MagicMock()
-        MockClient.return_value = mock_client
-        mock_client.iter_video_libraries.return_value = iter([VIDEO_LIB])
-        result = runner.invoke(app, ["--api-key", "k", "video-library", "list"])
+
+def _invoke(runner, args: str, *, json_mode: bool = False, key: bool = True):
+    argv = (["--api-key", "k"] if key else []) + (["--output-format", "json"] if json_mode else [])
+    return runner.invoke(app, [*argv, "video-library", *args.split()])
+
+
+def _ret(ret, is_iter):
+    return iter([ret]) if is_iter else ret
+
+
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_crud_success(runner, case) -> None:
+    args, method, ret, is_iter, needle, _exc, _status, call_kw = case
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
+        getattr(MockClient.return_value, method).return_value = _ret(ret, is_iter)
+        result = _invoke(runner, args)
     assert result.exit_code == 0
-    assert "my-videos" in result.output
+    assert needle in result.output
+    if call_kw:
+        getattr(MockClient.return_value, method).assert_called_once_with(**call_kw)
 
 
-def test_video_library_list_error(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        mock_client = MagicMock()
-        MockClient.return_value = mock_client
-        mock_client.iter_video_libraries.side_effect = _mock_exc(BunnyAuthenticationError, 401)
-        result = runner.invoke(app, ["--api-key", "k", "video-library", "list"])
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_crud_error(runner, case) -> None:
+    args, method, _ret, _is_iter, _needle, exc, status, _call_kw = case
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
+        getattr(MockClient.return_value, method).side_effect = _mock_exc(exc, status)
+        result = _invoke(runner, args)
     assert result.exit_code == 1
 
 
-def test_video_library_list_json(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        mock_client = MagicMock()
-        MockClient.return_value = mock_client
-        mock_client.iter_video_libraries.return_value = iter([VIDEO_LIB])
-        result = runner.invoke(
-            app, ["--api-key", "k", "--output-format", "json", "video-library", "list"]
-        )
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_crud_missing_auth(runner, case) -> None:
+    args = case[0]
+    assert _invoke(runner, args, key=False).exit_code == 1
+
+
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_crud_json(runner, case) -> None:
+    args, method, ret, is_iter, _needle, _exc, _status, call_kw = case
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
+        getattr(MockClient.return_value, method).return_value = _ret(ret, is_iter)
+        result = _invoke(runner, args, json_mode=True)
     assert result.exit_code == 0
-    parsed = json.loads(result.output)
-    assert isinstance(parsed, list)
-    assert parsed[0]["Name"] == "my-videos"
-
-
-def test_video_library_list_missing_auth(runner) -> None:
-    result = runner.invoke(app, ["video-library", "list"])
-    assert result.exit_code == 1
-
-
-# ---------------------------------------------------------------------------
-# get
-# ---------------------------------------------------------------------------
-
-
-def test_video_library_get_success(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        MockClient.return_value.get_video_library.return_value = VIDEO_LIB
-        result = runner.invoke(app, ["--api-key", "k", "video-library", "get", "5"])
-    assert result.exit_code == 0
-    assert "my-videos" in result.output
-
-
-def test_video_library_get_not_found(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        MockClient.return_value.get_video_library.side_effect = _mock_exc(BunnyNotFoundError, 404)
-        result = runner.invoke(app, ["--api-key", "k", "video-library", "get", "999"])
-    assert result.exit_code == 1
-
-
-def test_video_library_get_json(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        MockClient.return_value.get_video_library.return_value = VIDEO_LIB
-        result = runner.invoke(
-            app, ["--api-key", "k", "--output-format", "json", "video-library", "get", "5"]
-        )
-    assert result.exit_code == 0
-    parsed = json.loads(result.output)
-    assert parsed["Id"] == 5
-
-
-# ---------------------------------------------------------------------------
-# create
-# ---------------------------------------------------------------------------
-
-
-def test_video_library_create_success(runner) -> None:
-    created = {**VIDEO_LIB, "Name": "new-lib"}
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        MockClient.return_value.create_video_library.return_value = created
-        result = runner.invoke(
-            app, ["--api-key", "k", "video-library", "create", "--name", "new-lib"]
-        )
-    assert result.exit_code == 0
-    assert "new-lib" in result.output
-    MockClient.return_value.create_video_library.assert_called_once_with(Name="new-lib")
-
-
-def test_video_library_create_error(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        MockClient.return_value.create_video_library.side_effect = _mock_exc(BunnyAPIError, 422)
-        result = runner.invoke(app, ["--api-key", "k", "video-library", "create", "--name", "bad"])
-    assert result.exit_code == 1
-
-
-def test_video_library_create_json(runner) -> None:
-    created = {**VIDEO_LIB, "Name": "new-lib"}
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
-        MockClient.return_value.create_video_library.return_value = created
-        result = runner.invoke(
-            app,
-            [
-                "--api-key",
-                "k",
-                "--output-format",
-                "json",
-                "video-library",
-                "create",
-                "--name",
-                "new-lib",
-            ],
-        )
-    assert result.exit_code == 0
-    parsed = json.loads(result.output)
-    assert parsed["Name"] == "new-lib"
-    MockClient.return_value.create_video_library.assert_called_once_with(Name="new-lib")
+    assert json.loads(result.output) == ([ret] if is_iter else ret)
+    if call_kw:
+        getattr(MockClient.return_value, method).assert_called_once_with(**call_kw)
 
 
 # ---------------------------------------------------------------------------
@@ -142,7 +102,7 @@ def test_video_library_create_json(runner) -> None:
 
 
 def test_video_library_delete_with_yes(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_video_library.return_value = VIDEO_LIB
         MockClient.return_value.delete_video_library.return_value = {}
         result = runner.invoke(app, ["--api-key", "k", "video-library", "delete", "5", "--yes"])
@@ -152,7 +112,7 @@ def test_video_library_delete_with_yes(runner) -> None:
 
 
 def test_video_library_delete_prompt_aborted(runner) -> None:
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_video_library.return_value = VIDEO_LIB
         result = runner.invoke(app, ["--api-key", "k", "video-library", "delete", "5"], input="n\n")
     assert result.exit_code != 0
@@ -166,7 +126,7 @@ def test_video_library_delete_prompt_aborted(runner) -> None:
 def test_video_library_update_success(runner) -> None:
     before = {**VIDEO_LIB, "Name": "old-name"}
     after = {**VIDEO_LIB, "Name": "new-name"}
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_video_library.return_value = before
         MockClient.return_value.update_video_library.return_value = after
         result = runner.invoke(
@@ -179,7 +139,7 @@ def test_video_library_update_success(runner) -> None:
 
 def test_video_library_update_json(runner) -> None:
     after = {**VIDEO_LIB, "Name": "new-name"}
-    with patch("bunny_cdn_sdk.core.CoreClient") as MockClient:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_video_library.return_value = VIDEO_LIB
         MockClient.return_value.update_video_library.return_value = after
         result = runner.invoke(
