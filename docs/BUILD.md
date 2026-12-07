@@ -4,14 +4,16 @@ This project uses **layered tooling** with clear responsibilities:
 
 - **`uv`** — Package manager and virtual environments
 - **`poe`** (poethepoet) — Python task orchestration
-- **`prek`** — Pre-commit hooks (file validation, formatting, security)
+- **`prek`** — Pre-commit hooks (file validation, formatting, security, workflow lint)
+- **`mise`** — Pins the tools that are not Python packages: `jactionlint` (and `uv`) in `.mise.toml`
 - **GitHub Actions** — Thin CI/CD layer that calls `poe`
 
 ## Quick Start
 
 ```bash
+mise install              # jactionlint (prek hook) and uv, at the .mise.toml pins
 uv run poe install-deps   # Install all dev dependencies and optional extras (incl. CLI)
-uv run poe test-all       # Run all checks: lint (auto-fix) + type + pytest
+uv run poe test-all       # Run all checks: lint (auto-fix) + type + models + pytest
 ```
 
 ## Architecture
@@ -42,8 +44,8 @@ uv run poe test-type      # ty check src/
 uv run poe test-audit     # uv audit: known vulnerabilities in uv.lock (also a prek hook; CI skips the hook and runs this as a non-blocking step)
 uv run poe test-pytest    # pytest in parallel, fails under 80% coverage
 uv run poe test-cov       # pytest + HTML coverage report in htmlcov/
-uv run poe test-all       # test-lint → test-type → test-pytest (run before finishing a change)
-uv run poe test-ci        # test-lint-check → test-type → test-pytest (what CI runs)
+uv run poe test-all       # test-lint → test-type → api-types-check → test-pytest (run before finishing a change)
+uv run poe test-ci        # test-lint-check → test-type → api-types-check → test-pytest (what CI runs)
 ```
 
 ### Live smoke tests
@@ -149,7 +151,11 @@ Install: https://github.com/astral-sh/uv
 ### `ty` reports `Cannot resolve imported module typer`
 The CLI extra isn't installed. Run `uv run poe install-deps`.
 
+### prek reports `jactionlint` not found
+The jactionlint hook needs the binary on PATH. Run `mise install` (it is pinned in `.mise.toml`).
+
 ### Lock file conflicts
+Take either side of `uv.lock`, then regenerate it without upgrading anything:
 ```bash
-uv lock --upgrade
+uv lock
 ```

@@ -41,9 +41,9 @@ def mismatches(value: Any, tp: Any, path: str = "$") -> list[str]:  # noqa: C901
     origin = get_origin(tp)
     if tp is Any:
         return []
-    if origin in {Required, NotRequired}:
+    if origin in (Required, NotRequired):
         return mismatches(value, get_args(tp)[0], path)
-    if origin in {Union, types.UnionType}:
+    if origin in (Union, types.UnionType):
         options = get_args(tp)
         if any(not mismatches(value, opt, path) for opt in options):
             return []

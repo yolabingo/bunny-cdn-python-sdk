@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}
+  # Per tag: a shared group would drop a pending release when a third tag arrives.
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false  # never cancel a release in flight
 
 jobs:
@@ -18,6 +19,7 @@ jobs:
     timeout-minutes: 15
     environment: pypi
     permissions:
+      contents: read  # job-level permissions replace the workflow default
       id-token: write  # required for OIDC trusted publishing
 
     steps:

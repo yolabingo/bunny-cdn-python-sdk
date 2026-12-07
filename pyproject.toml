@@ -180,7 +180,7 @@ target-version = "py312"
 select = ["ALL"]
 preview = true
 explicit-preview-rules = true
-extend-select = ["PLR6201", "PLC1901", "RUF069", "RUF052", "RUF067", "PLW1514", "FURB103", "S404"]
+extend-select = ["PLC1901", "RUF069", "RUF052", "RUF067", "PLW1514", "FURB103", "S404"]
 ignore = ["D", "COM812", "ISC001", "ANN401", "CPY001", "PLR0917"]
 
 [tool.ruff.lint.per-file-ignores]
