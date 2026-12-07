@@ -71,16 +71,19 @@ exclude-newer = "3 days"
 install-deps = { cmd = "uv sync --all-groups --all-extras", help = "Install all dev dependencies and optional extras" }
 
 # --- test ---
-test-lint   = { sequence = [
+lint-fix    = { sequence = [
   { cmd = "ruff check --fix src/ tests/" },
-  { cmd = "ruff format src/ tests/" },
+  { cmd = "ruff format src/ tests/" }
+], ignore_fail = "return_non_zero", help = "Apply ruff's fixes and format; fails if unfixable findings remain (CI autofix job runs this)" }
+test-lint   = { sequence = [
+  "lint-fix",
   { cmd = "prek run --all-files" }
 ], help = "Auto-fix with ruff check+format, then run prek (file/secret checks)" }
 test-lint-check = { sequence = [
   { cmd = "ruff check src/ tests/" },
-  { cmd = "ruff format --check src/ tests/" },
+  { cmd = "ruff format --diff src/ tests/" },
   { cmd = "prek run --all-files" }
-], help = "Check-only lint for CI: fails instead of fixing (ruff check, ruff format --check, prek)" }
+], help = "Check-only lint for CI: fails instead of fixing (ruff check, ruff format --diff, prek)" }
 test-type   = { cmd = "ty check src/", help = "Type-check src/ with ty" }
 test-audit  = { cmd = "uv audit --locked --preview-features audit-command", help = "Scan locked dependencies for known vulnerabilities (OSV)" }
 test-pytest = { cmd = "pytest -n auto --cov-fail-under=80", help = "Run pytest in parallel (80% coverage required)" }

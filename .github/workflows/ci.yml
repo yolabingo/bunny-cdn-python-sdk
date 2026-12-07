@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # The autofix job dispatches this on a PR branch after committing ruff's fixes:
+  # its GITHUB_TOKEN commit does not start a pull_request run.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,6 +18,63 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Same-repo PRs only: a fork's branch can't be written, and Dependabot rebases its own.
+  # Commits ruff's fixes through the GraphQL API (GitHub signs them, so they show as
+  # verified), then starts CI on the new commit. This run's lint job still fails.
+  autofix:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write  # commit the fixes
+      actions: write   # dispatch CI on the fixed commit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv run poe install-deps
+
+      - name: Apply ruff fixes and format
+        continue-on-error: true  # unfixable findings are reported by the lint job
+        run: uv run poe lint-fix
+
+      - name: Commit the fixes to the PR branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then echo "Nothing to fix"; exit 0; fi
+          additions=$(git diff -z --name-only | while IFS= read -r -d '' f; do
+            jq -n --arg path "$f" --arg contents "$(base64 -w0 "$f")" '{path: $path, contents: $contents}'
+          done | jq -s .)
+          # expectedHeadOid: refuse if the branch moved since this run started
+          jq -n --arg nwo "$GITHUB_REPOSITORY" --arg branch "$BRANCH" --arg oid "$HEAD_SHA" \
+            --argjson additions "$additions" '{
+              query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+              variables: {input: {
+                branch: {repositoryNameWithOwner: $nwo, branchName: $branch},
+                expectedHeadOid: $oid,
+                message: {headline: "style: apply ruff fixes and format (CI autofix)"},
+                fileChanges: {additions: $additions}
+              }}
+            }' | gh api graphql --input -
+          gh workflow run ci.yml --ref "$BRANCH"
+          echo "::notice::Committed ruff fixes to $BRANCH and started CI on the new commit"
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 15

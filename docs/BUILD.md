@@ -19,7 +19,8 @@ uv run poe test-all       # Run all checks: lint (auto-fix) + type + models + py
 ## Architecture
 
 ```
-ci.yml  lint job (Python 3.12)        →  test-lint-check (ruff check, ruff format --check, prek)
+ci.yml  autofix job (same-repo PRs)   →  lint-fix, commit the changes to the PR branch, rerun CI
+ci.yml  lint job (Python 3.12)        →  test-lint-check (ruff check, ruff format --diff, prek)
                                       →  test-type       (ty)
                                       →  api-types-check (generated models are current)
 ci.yml  test job (Python 3.12–3.15)   →  test-pytest     (pytest, 80% coverage gate)
@@ -38,8 +39,9 @@ uv run poe install-deps   # uv sync --all-groups --all-extras
 
 ### Checks
 ```bash
-uv run poe test-lint      # ruff check --fix + ruff format on src/ tests/, then prek on all files
-uv run poe test-lint-check  # check-only: ruff check + ruff format --check, then prek; fails instead of fixing
+uv run poe lint-fix       # ruff check --fix + ruff format on src/ tests/ (the CI autofix job runs this)
+uv run poe test-lint      # lint-fix, then prek on all files
+uv run poe test-lint-check  # check-only: ruff check + ruff format --diff, then prek; fails instead of fixing
 uv run poe test-type      # ty check src/
 uv run poe test-audit     # uv audit: known vulnerabilities in uv.lock (also a prek hook; CI skips the hook and runs this as a non-blocking step)
 uv run poe test-pytest    # pytest in parallel, fails under 80% coverage
@@ -129,7 +131,7 @@ uv run prek install            # Install the git pre-commit hook
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
-| `ci.yml` | Push/PR to `main` | `lint` job (3.12): `test-lint-check`, `test-type`, `api-types-check`, non-blocking `test-audit`. `test` job (matrix 3.12–3.15): `test-pytest` |
+| `ci.yml` | Push/PR to `main`, manual | `autofix` job (PRs from this repo, not Dependabot): runs `lint-fix`, commits any changes to the PR branch through the GitHub API (a verified commit), and dispatches CI on that commit; fork PRs get the diff in the `lint` job log instead. `lint` job (3.12): `test-lint-check`, `test-type`, `api-types-check`, non-blocking `test-audit`. `test` job (matrix 3.12–3.15): `test-pytest` |
 | `publish.yml` | Push of a `v*` tag (`release-tag`) | Check the tag is on `main` and matches the version, build, publish to PyPI via OIDC trusted publishing |
 | `api-specs.yml` | Weekly (Monday) and manual | `uv run poe api-specs-check`: fails when Bunny's published specs differ from `docs/apis/`; then run `api-specs` locally |
 | `dependabot-auto-merge.yml` | Dependabot PRs | Auto-merge direct dev dependency updates that are not semver-major (`dependabot/fetch-metadata`); everything else needs manual review |
