@@ -116,7 +116,7 @@ Configuration is in `.pre-commit-config.yaml` (pre-commit format, so Dependabot 
 
 **Security / Safety:** `detect-private-key`, `check-merge-conflict`, `no-commit-to-branch` (blocks direct commits to `main`), `uv-audit` (`uv audit --locked` when `uv.lock`/`pyproject.toml` change; needs network, and uv's audit command is still experimental)
 
-**GitHub config:** `check-dependabot`, `check-github-workflows` (schemas), `jactionlint` (workflow lint; `default` profile, config in `.github/jactionlint.yaml`). jactionlint must be on PATH: it is pinned in `.mise.toml` (`mise install`), and CI installs it with `jdx/mise-action`
+**GitHub config:** `check-dependabot`, `check-github-workflows` (schemas), `jactionlint` (workflow lint; `default` profile, config in `.github/jactionlint.yaml`), `zizmor` (Actions security audit, offline; config in `.github/zizmor.yml`). Both accept the 3-day Dependabot cooldown, which matches `exclude-newer`. jactionlint must be on PATH: it is pinned in `.mise.toml` (`mise install`), and CI installs it with `jdx/mise-action`
 
 ```bash
 uv run prek run                # Staged files only (what git hooks run)

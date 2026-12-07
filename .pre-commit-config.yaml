@@ -49,6 +49,12 @@ repos:
         files: ^(uv\.lock|pyproject\.toml)$
         pass_filenames: false
 
+  # GitHub Actions security audit; config in .github/zizmor.yml. Offline by default.
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor
+
   - repo: https://github.com/python-jsonschema/check-jsonschema
     rev: 0.40.0
     hooks:
