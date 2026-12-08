@@ -138,7 +138,7 @@ release.shell = """
     --title "release: v$version" \
     --body "## Release v$version
 
-$(git log main..HEAD --format='- %s' | head -20)
+$(git log origin/main..HEAD --format='- %s' | head -20)
 
 ## Test plan
 - [ ] CI passes (lint + type + pytest)
