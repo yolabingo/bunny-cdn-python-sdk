@@ -85,7 +85,11 @@ def _resources(pairs: tuple[str, ...]) -> dict[str, list[str]]:
 def _expiry(value: str) -> str:
     """``90d`` means 90 days from now (not ago); anything else as ``when``. ISO, UTC."""
     if m := _RELATIVE.match(value.strip().lower()):
-        at = _options.utcnow() + timedelta(**{_UNITS[m[2]]: int(m[1])})
+        try:
+            at = _options.utcnow() + timedelta(**{_UNITS[m[2]]: int(m[1])})
+        except OverflowError:
+            msg = f"{value!r} is too far in the future"
+            raise UsageError(msg, "--expires") from None
     else:
         at = when(value, hint="--expires")
     if at <= _options.utcnow():  # module lookup, so tests can pin the clock
@@ -169,6 +173,7 @@ def list_permissions(*, state: Injected) -> None:
         "bunnycdn api-key permissions                     # what you can grant",
         "bunnycdn api-key create --name ci-purge -p PullZone.Read -p PullZone.Purge \\\n"
         "      --resource pullzone=123456 --ip 203.0.113.0/24 --expires 90d",
+        "bunnycdn api-key create --name stats -p PullZone.Statistics --resource 'pullzone=*'",
         "bunnycdn --output-format json api-key create --name admin-2 --global-allow",
     ),
 )
@@ -206,7 +211,7 @@ def create_api_key(
     help_epilogue=examples(
         "bunnycdn api-key copy KEY_ID --name ci-purge-2 --expires 180d",
         "bunnycdn api-key copy KEY_ID --name ci-purge-3 --resource pullzone=123456,789",
-        "bunnycdn api-key create --name stats -p PullZone.Statistics --resource 'pullzone=*'",
+        "bunnycdn api-key copy KEY_ID --name ci-purge-4 --any-ip",
     ),
 )
 def copy_api_key(
@@ -219,6 +224,9 @@ def copy_api_key(
     ip: Ip = None,
     expires: Expires = None,
     description: Description = None,
+    any_ip: Annotated[
+        bool, Parameter(help="Drop the source key's IP restrictions (allow any IP)")
+    ] = False,
     state: Injected,
 ) -> None:
     """Make a new key from an existing one and print its secret (shown only once).
@@ -227,9 +235,14 @@ def copy_api_key(
     source's lists; --resource replaces only the resource types you name. The source key
     keeps working until you delete it.
     """
+    if any_ip and ip:
+        msg = "--any-ip allows every IP; leave out --ip"
+        raise UsageError(msg, "--any-ip")
     with sdk_errors():
         client = api_client(state, core.CoreClient)
         fields = _fields(description, permission, resource, ip, expires)
+        if any_ip:
+            fields["ValidIps"] = []
         _show_new_key(client.copy_scoped_api_key(id, Name=name, **fields), state.json_output)
 
 

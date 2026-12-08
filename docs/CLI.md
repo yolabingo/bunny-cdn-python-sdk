@@ -1681,6 +1681,7 @@ keeps working until you delete it.
 * `--ip STR..., --empty-ip`: IP address or CIDR range allowed to use the key (repeatable); default any IP
 * `--expires STR`: When the key stops working: YYYY-MM-DD, an ISO timestamp (UTC), or from now: 24h, 90d, 2w; default never
 * `--description STR`: Description
+* `--any-ip, --no-any-ip`: Drop the source key's IP restrictions (allow any IP) *[default: False]*
 
 ### bunnycdn api-key delete
 

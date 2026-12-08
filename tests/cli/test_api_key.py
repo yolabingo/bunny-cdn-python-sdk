@@ -137,6 +137,7 @@ def test_create_global_allow(runner) -> None:
         (["--resource", "pullzone"], "--resource"),
         (["--expires", "2020-01-01"], "--expires"),
         (["--expires", "soon"], "--expires"),
+        (["--expires", "999999999999d"], "--expires"),
     ],
 )
 def test_create_bad_input_is_usage_error(runner, frozen_now, args, hint) -> None:
@@ -175,3 +176,17 @@ def test_delete_declined(runner) -> None:
         result = runner.invoke(app, ["--api-key", "k", "api-key", "delete", "abc"], input="n\n")
     assert result.exit_code == 1
     MockClient.return_value.delete_scoped_api_key.assert_not_called()
+
+
+def test_copy_any_ip_sends_empty_list(runner) -> None:
+    _, c = _run(
+        runner, "api-key", "copy", "abc", "--name", "n", "--any-ip", copy_scoped_api_key=NEW
+    )
+    c.copy_scoped_api_key.assert_called_once_with("abc", Name="n", ValidIps=[])
+
+
+def test_copy_any_ip_with_ip_is_usage_error(runner) -> None:
+    result, c = _run(runner, "api-key", "copy", "abc", "--name", "n", "--any-ip", "--ip", "1.2.3.4")
+    assert result.exit_code == 2
+    assert "--any-ip" in result.output
+    c.copy_scoped_api_key.assert_not_called()
