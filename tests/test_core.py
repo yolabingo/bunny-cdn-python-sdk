@@ -578,3 +578,16 @@ def test_scoped_api_key_name_allows_digits_and_dashes() -> None:
     assert (
         len({scoped_api_key_name("ci") for _ in range(50)}) == 50
     )  # random, not a hash of the name
+
+
+@pytest.mark.parametrize(("append", "limit"), [(True, 91), (False, 100)])
+def test_scoped_api_key_name_length_limit(*, append: bool, limit: int) -> None:
+    assert len(scoped_api_key_name("a" * limit, append_hash=append)) <= 100
+    with pytest.raises(ValueError, match=f"limit is {limit}"):
+        scoped_api_key_name("a" * (limit + 1), append_hash=append)
+
+
+@pytest.mark.parametrize("name", ["ci\n", "ci\u2010x", "c\u0131"])
+def test_scoped_api_key_name_rejects_newline_and_unicode(name: str) -> None:
+    with pytest.raises(ValueError, match="must start"):
+        scoped_api_key_name(name)

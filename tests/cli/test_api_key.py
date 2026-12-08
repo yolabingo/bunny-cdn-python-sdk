@@ -236,7 +236,7 @@ def test_create_warns_about_permission_without_resource(runner) -> None:
 
 
 @pytest.mark.parametrize("cmd", [["create"], ["copy", "abc"]])
-@pytest.mark.parametrize("name", ["-ci", "CI", "ci_key"])
+@pytest.mark.parametrize("name", ["-ci", "CI", "ci_key", "a" * 92])
 def test_bad_name_is_usage_error(runner, cmd, name) -> None:
     result, c = _run(runner, "api-key", *cmd, "--name", name)
     assert result.exit_code == 2
@@ -248,3 +248,10 @@ def test_bad_name_is_usage_error(runner, cmd, name) -> None:
 def test_human_output_shows_final_name(runner) -> None:
     result, _ = _run(runner, "api-key", "create", "--name", "ci", create_scoped_api_key=NEW)
     assert re.search(r"ci-[a-z0-9]{8}", result.output)
+
+
+def test_explicit_append_name_hash_flag(runner) -> None:
+    _, c = _run(
+        runner, "api-key", "create", "--name", "ci", "--append-name-hash", create_scoped_api_key=NEW
+    )
+    assert re.fullmatch(r"ci-[a-z0-9]{8}", c.create_scoped_api_key.call_args.kwargs["Name"])

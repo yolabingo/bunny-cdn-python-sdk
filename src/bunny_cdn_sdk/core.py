@@ -72,6 +72,8 @@ _BASE_URL = "https://api.bunny.net"
 
 _KEY_NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 _HASH_ALPHABET = string.ascii_lowercase + string.digits
+_NAME_MAX = 100  # Bunny's maxLength for Name
+_HASH_LEN = 9  # "-" plus 8 characters
 
 
 def scoped_api_key_name(name: str, *, append_hash: bool = True) -> str:
@@ -85,13 +87,19 @@ def scoped_api_key_name(name: str, *, append_hash: bool = True) -> str:
         The name to send to Bunny.
 
     Raises:
-        ValueError: If the name is empty, starts with ``-`` or has any other character.
+        ValueError: If the name is empty, starts with ``-``, has any other character, or
+            would be over Bunny's 100-character limit (91 before the suffix).
     """
     if not _KEY_NAME.fullmatch(name):
         msg = (
             f"scoped API key name {name!r} must start with a-z or 0-9 "
             "and contain only a-z, 0-9 and '-'"
         )
+        raise ValueError(msg)
+    limit = _NAME_MAX - _HASH_LEN if append_hash else _NAME_MAX
+    if len(name) > limit:
+        msg = f"scoped API key name is {len(name)} characters; the limit is {limit}"
+        msg += " before the 9-character suffix" if append_hash else ""
         raise ValueError(msg)
     if not append_hash:
         return name
