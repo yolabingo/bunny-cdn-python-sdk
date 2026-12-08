@@ -1,6 +1,6 @@
 [project]
 name = "bunny-cdn-sdk"
-version = "2.7.0"
+version = "2.7.1"
 description = "Python SDK for the Bunny CDN API"
 readme = "README.md"
 authors = [
@@ -138,7 +138,7 @@ release.shell = """
     --title "release: v$version" \
     --body "## Release v$version
 
-$(git log main..HEAD --format='- %s' | head -20)
+$(git log origin/main..HEAD --format='- %s' | head -20)
 
 ## Test plan
 - [ ] CI passes (lint + type + pytest)

@@ -85,17 +85,29 @@ uv run poe version-major  # X.Y.Z → X+1.0.0
 ```
 
 ### Release
+
+Merging a PR that changes the version publishes it to PyPI. No step after the merge is manual.
+
 ```bash
-uv run poe version-minor  # (or patch/major) — required first
-uv run poe release
+git switch -c release-X.Y.Z origin/main
+uv run poe version-patch       # or version-minor / version-major
+uv run poe release             # test-all, commit the bump, push, open the release PR
+gh pr merge --auto --squash    # merge once the required checks pass
 ```
 
-Merging the release PR publishes it. On the push to `main`, after `lint` and `test` pass, CI's `release-tag` job checks for a `v<version>` tag. If there is none, it creates the tag with the autofix app's token, and the tag starts `publish.yml`.
-So any PR that changes the version in `pyproject.toml` releases when it merges: don't enable auto-merge on one unless you mean to publish.
+What happens next:
 
-Run `release` on a release branch, not `main`: the prek hook blocks commits to `main`, and only the repo owner and the app can create `v*` tags.
-`release` runs `test-all`, commits the version bump, pushes the branch and opens a PR to `main`. It does not tag.
-If the CI job didn't tag (the app isn't set up, or the run failed), tag by hand:
+1. CI runs `lint` and `test` on the PR. With auto-merge on, GitHub merges it when they pass (no review needed).
+2. On the push to `main`, CI runs `lint` and `test` again, then the `release-tag` job. It reads the version from `pyproject.toml` and, if `v<version>` doesn't exist, creates that tag with the autofix app's token. If the tag exists, it does nothing.
+3. The tag starts `publish.yml`. It checks that the tag's commit is on `main` and that the tag matches the version, then builds and publishes to PyPI through OIDC trusted publishing.
+
+Check it worked: `gh run list --workflow publish.yml -L 1`, then https://pypi.org/project/bunny-cdn-sdk/.
+
+Any PR that changes the version releases when it merges, so don't enable auto-merge on one unless you mean to publish.
+Run `release` on a release branch, not `main`: the prek hook blocks commits to `main`. Only the repo owner and the app can create `v*` tags.
+`release` refuses if `pyproject.toml` is unchanged, and it does not tag.
+
+If the `release-tag` job didn't tag (the app isn't set up, or the run failed), tag by hand:
 
 ```bash
 git switch main && git pull
@@ -103,7 +115,6 @@ uv run poe release-tag    # tag vX.Y.Z on main and push it: this publishes to Py
 ```
 
 `release-tag` refuses unless you are on `main` with a clean tree, `HEAD` equals `origin/main`, and the tag does not exist yet. It then pushes `vX.Y.Z`, which triggers `publish.yml`.
-`publish.yml` also refuses a tag whose commit is not on `main` or whose name does not match the version in `pyproject.toml`.
 
 ### API specs
 ```bash
