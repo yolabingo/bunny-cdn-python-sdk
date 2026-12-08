@@ -40,8 +40,8 @@ uv run poe install-deps   # uv sync --all-groups --all-extras
 ### Checks
 ```bash
 uv run poe lint-fix       # ruff check --fix + ruff format on src/ tests/ (the CI autofix job runs this)
-uv run poe test-lint      # lint-fix, then prek on all files
-uv run poe test-lint-check  # check-only: ruff check + ruff format --diff, then prek; fails instead of fixing
+uv run poe test-lint      # lint-fix, cli-docs, then prek on all files
+uv run poe test-lint-check  # check-only: ruff check + ruff format --diff + cli-docs-check, then prek; fails instead of fixing
 uv run poe test-type      # ty check src/
 uv run poe test-audit     # uv audit: known vulnerabilities in uv.lock (also a prek hook; CI skips the hook and runs this as a non-blocking step)
 uv run poe test-pytest    # pytest in parallel, fails under 80% coverage
@@ -66,6 +66,14 @@ Timeouts: 30 s per HTTP request (with 2 retries on 429 and 5xx responses and on 
 ```bash
 uv run poe build          # Clean build/, dist/ and build wheel + sdist into dist/
 ```
+
+### CLI docs
+```bash
+uv run poe cli-docs        # Regenerate docs/CLI.md from `bunnycdn docs` (test-lint runs this, so test-all keeps it current)
+uv run poe cli-docs-check  # Exit 1 if docs/CLI.md is out of date (test-lint-check runs this, so CI fails on drift)
+```
+
+`docs/CLI.md` is generated: don't edit it by hand. Change command docstrings and `help=` text instead.
 
 ### Version
 ```bash
@@ -175,7 +183,7 @@ open htmlcov/index.html  # macOS
 ### "command not found: uv"
 Install: https://github.com/astral-sh/uv
 
-### `ty` reports `Cannot resolve imported module typer`
+### `ty` reports `Cannot resolve imported module cyclopts`
 The CLI extra isn't installed. Run `uv run poe install-deps`.
 
 ### prek reports `jactionlint` not found

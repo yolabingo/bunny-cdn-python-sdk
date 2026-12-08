@@ -8,7 +8,7 @@ _MSG = (
 )
 
 try:
-    import typer  # noqa: F401
+    import cyclopts  # noqa: F401
     from rich.console import Console  # noqa: F401
 
     from bunny_cdn_sdk.cli._app import app

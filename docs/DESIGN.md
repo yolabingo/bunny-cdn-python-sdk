@@ -67,7 +67,7 @@ src/bunny_cdn_sdk/
     partner.py           # PartnerClient
     logs.py              # LoggingClient
     py.typed             # PEP 561 marker
-    cli/                 # `bunnycdn` Typer CLI (optional `cli` extra: typer + rich)
+    cli/                 # `bunnycdn` cyclopts CLI (optional `cli` extra: cyclopts + rich)
 ```
 
 Private modules (`_`-prefixed) are internal. Users import from the package root.
@@ -522,15 +522,15 @@ core = CoreClient(api_key="account-key", client=client)
 8. `stream.py` — different base URL + auth + camelCase pagination [planned]
 9. `__init__.py` — wire up re-exports
 10. Tests throughout using `httpx2.MockTransport`
-11. `cli/` — `bunnycdn` Typer CLI over the SDK
+11. `cli/` — `bunnycdn` cyclopts CLI over the SDK
 
 ## 14. CLI (`cli/`)
 
-`bunnycdn` is a Typer app over the SDK, installed with the optional `cli` extra. Conventions:
+`bunnycdn` is a cyclopts app over the SDK, installed with the optional `cli` extra. Conventions:
 
 - **Keys:** `--api-key` / `BUNNY_API_KEY` (account key) for every command except `partner`; `--partner-api-key` / `BUNNY_PARTNER_API_KEY` for `partner`, falling back to the account key. Option and parameter names stay `api_key`, as in Bunny's API.
 - **Output:** global `--output-format human|json|json-file` (`BUNNY_OUTPUT_FORMAT`, case-insensitive StrEnum). `json-file` writes to a `tempfile.NamedTemporaryFile(delete=False)` named from the sub-command words only (no argument values) and prints the path.
-- **Errors:** `cli/_output.py` `fail()` handles every error. In `json`/`json-file` mode it prints `{"error": {code, message, status, retryable}}` on stderr; exit code 1. Usage errors stay Typer's (exit 2).
-- **Discovery:** `bunnycdn schema` emits the command tree from Click's own objects (`schema_version` 1). Every help page ends with a dim footer pointing to `schema`, `--output-format` and `NO_COLOR=1 TYPER_USE_RICH=0`.
-- **Help layout:** top-level commands are grouped with `rich_help_panel`; `_PanelOrderGroup` lists them panel by panel. `no_args_is_help=True` on every group.
-- **Typer internals:** Typer 0.28+ vendors Click (`typer._click`). `_schema.py` duck-types Click objects (typer 0.29 dropped `Parameter.type`, so it rebuilds the Click type names from `type_descriptor`), and tests fail if those attributes change. The `json-file` name reads the current Click context from `typer._click` and falls back to `bunnycdn-<random>.json` if that import ever fails.
+- **Errors:** `cli/_output.py` `fail()` handles every error. In `json`/`json-file` mode it prints `{"error": {code, message, status, retryable}}` on stderr; exit code 1. Usage errors stay cyclopts's (exit 2); `UsageError` (bad date, record type, ...) raised inside a command is printed by the launcher with exit 2.
+- **Discovery:** `bunnycdn schema` emits the command tree from cyclopts's public API (`App.resolved_commands()`, `assemble_argument_collection()`; `schema_version` 1). Every help page ends with a footer pointing to `schema`, `--output-format` and `BUNNY_PLAIN_HELP=1`.
+- **Help layout:** top-level commands are grouped with `Group(name, sort_key=i)` panels (set via `App.group`); a group with no sub-command shows its help.
+- **Global state:** `cli:app` is `core_app.meta`; its launcher (`_app.main`) parses the global options, builds a `State` and injects it into commands that declare `state: Injected` (`Annotated[State, Parameter(parse=False)]`). `_output.py` also keeps the output format and command path in module globals, set by the launcher, so `fail()` and `json-file` naming need no context object. No private cyclopts API is used.

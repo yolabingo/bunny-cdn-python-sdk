@@ -458,11 +458,11 @@ The CLI uses [Rich](https://github.com/Textualize/rich) for tables, colours and 
   `{"error": {"code": "rate_limited", "message": "Rate limited. Try again later.", "status": 429, "retryable": true}}`.
   Codes: `authentication_failed`, `not_found`, `rate_limited`, `server_error`, `api_error`, `timeout`, `connection_error`, `sdk_error`, `invalid_argument`, `missing_api_key`, `missing_storage_auth`. `retryable` is true only for rate limits, 5xx errors, timeouts and connection errors. Bad usage (unknown option, invalid value) still exits 2 with plain text.
 - **Colour:** set `NO_COLOR=1` (or `TERM=dumb`) to drop ANSI colour codes. Rich also drops them on its own when stdout isn't a terminal.
-- **Help and errors:** set `TYPER_USE_RICH=0` for plain-text `--help` and usage errors, without boxes.
-- **Discovery:** `bunnycdn schema` prints every command with its arguments, options, types, choices, defaults and env vars as JSON (`schema_version` marks the format). An AI agent can read it once instead of walking `--help` page by page. Every `--help` ends with a dim footer pointing here.
+- **Help:** set `BUNNY_PLAIN_HELP=1` for plain-text `--help`, without boxes. Usage errors keep their box.
+- **Discovery:** `bunnycdn schema` prints every command with its arguments, options, types, choices, defaults and env vars as JSON (`schema_version` marks the format). An AI agent can read it once instead of walking `--help` page by page. Every `--help` ends with a footer pointing here.
 
 ```bash
-export NO_COLOR=1 TYPER_USE_RICH=0
+export NO_COLOR=1 BUNNY_PLAIN_HELP=1
 bunnycdn --output-format json partner customer list | jq -r '.[].Email'
 jq . "$(bunnycdn --output-format json-file partner customer list)"
 bunnycdn schema | jq -r '.commands[].command'   # every command
@@ -477,4 +477,4 @@ bunnycdn schema | jq -r '.commands[].command'   # every command
 CLI requirements are optional:
 
 - Install with `uv tool install 'bunny-cdn-sdk[cli]'` (or `uv add 'bunny-cdn-sdk[cli]'` inside a project)
-- CLI dependencies: [`typer`](https://typer.tiangolo.com/) and [`rich`](https://rich.readthedocs.io/)
+- CLI dependencies: [`cyclopts`](https://cyclopts.readthedocs.io/) and [`rich`](https://rich.readthedocs.io/)

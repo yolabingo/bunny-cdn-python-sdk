@@ -3,19 +3,21 @@
 from __future__ import annotations
 
 import json
+import sys
 import tempfile
 from contextlib import contextmanager
+from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, NoReturn, Protocol, cast
+from typing import TYPE_CHECKING, Annotated, Any, NoReturn, Protocol
+
+from cyclopts import CycloptsError, Parameter
+from cyclopts.panel import CycloptsPanel
+from rich.console import Console
+from rich.segment import Segments
+from rich.table import Column, Table
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
-
-    from bunny_cdn_sdk.cli._app import State
-
-import typer
-from rich.console import Console
-from rich.table import Column, Table
+    from collections.abc import Generator, Iterable
 
 from bunny_cdn_sdk._exceptions import (
     BunnyAPIError,
@@ -40,27 +42,59 @@ class OutputFormat(StrEnum):
     json_file = "json-file"
 
 
-# Set by the root callback on every run (one CLI run per process).
+# Set by the meta-app launcher on every run (one CLI run per process); ``fail`` and
+# ``_write_json_file`` read it so they work without being handed the State.
 _format = OutputFormat.human
+_command_path: tuple[str, ...] = ()
 
 
-def set_output_format(fmt: OutputFormat) -> None:
-    """Choose this run's output format (called from the root callback)."""
-    global _format  # noqa: PLW0603
-    _format = fmt
+@dataclass
+class State:
+    """Global options and the running command's name, built by the meta-app launcher."""
+
+    api_key: str = ""
+    partner_api_key: str = ""
+    storage_key: str = ""
+    zone_name: str = ""
+    region: str = "falkenstein"
+    output_format: OutputFormat = OutputFormat.human
+    command: tuple[str, ...] = ()
+
+    @property
+    def json_output(self) -> bool:
+        """True for ``json`` and ``json-file``: commands emit JSON instead of tables."""
+        return self.output_format != OutputFormat.human
+
+
+# Annotate a command parameter with this and the launcher injects the run's State.
+Injected = Annotated[State, Parameter(parse=False)]
+
+
+def set_state(state: State) -> None:
+    """Record this run's output format and command path (called by the launcher)."""
+    global _format, _command_path
+    _format, _command_path = state.output_format, state.command
+
+
+def echo(text: object = "", *, err: bool = False) -> None:
+    """Print a line to stdout, or to stderr with ``err``."""
+    print(text, file=sys.stderr if err else sys.stdout)
+
+
+def confirm(message: str) -> None:
+    """Ask ``message [y/N]`` on stdin; anything but y/yes aborts with exit 1."""
+    try:
+        answer = input(f"{message} [y/N]: ")
+    except (EOFError, KeyboardInterrupt):  # no stdin or Ctrl-C: same as "no"
+        answer = ""
+    if answer.strip().lower() not in {"y", "yes"}:
+        echo("Aborted!", err=True)
+        sys.exit(1)
 
 
 def _file_prefix() -> str:
     """``bunnycdn-partner-customer-list``: the running command's names, no argument values."""
-    try:
-        # Typer vendors Click privately; the root callback runs before the sub-command is
-        # known, so the leaf context is the only place the full command path exists.
-        from typer._click.globals import get_current_context
-    except ImportError:  # pragma: no cover - a future Typer moved it; use a generic name
-        return "bunnycdn"
-    ctx = get_current_context(silent=True)
-    words = ctx.command_path.split()[1:] if ctx else []
-    return "-".join(["bunnycdn", *words])
+    return "-".join(["bunnycdn", *_command_path])
 
 
 def _write_json_file(data: Any) -> None:
@@ -69,24 +103,42 @@ def _write_json_file(data: Any) -> None:
         "w", prefix=f"{_file_prefix()}-", suffix=".json", delete=False, encoding="utf-8"
     ) as f:
         json.dump(data, f, indent=2, default=str)
-    typer.echo(f.name)
+    echo(f.name)
+
+
+def report_error(
+    code: str, message: str, *, status: int | None = None, retryable: bool = False
+) -> None:
+    """Write an error to stderr: plain text in ``human`` format, else one JSON line.
+
+    The JSON is ``{"error": {"code", "message", "status", "retryable"}}`` so scripts and
+    agents can branch on ``code`` and retry only when ``retryable`` is true.
+    """
+    if _format != OutputFormat.human:
+        payload = {"code": code, "message": message, "status": status, "retryable": retryable}
+        echo(json.dumps({"error": payload}), err=True)
+    else:
+        echo(message, err=True)  # plain: messages hold user input and API text, never markup
 
 
 def fail(
     code: str, message: str, *, status: int | None = None, retryable: bool = False
 ) -> NoReturn:
-    """Report an error on stderr and exit 1.
+    """Report an error (see ``report_error``) and exit 1."""
+    report_error(code, message, status=status, retryable=retryable)
+    sys.exit(1)
 
-    Plain text in ``human`` format. With ``json`` or ``json-file``: one line of
-    ``{"error": {"code", "message", "status", "retryable"}}`` so scripts and agents
-    can branch on ``code`` and retry only when ``retryable`` is true.
+
+def format_input_error(e: CycloptsError) -> Any:
+    """Cyclopts ``error_formatter``: bad input is a ``usage_error`` JSON line in json formats.
+
+    shortcut: errors in the global options themselves are parsed before the output format
+    is known, so they stay a text panel; handle them here if agents hit them in practice.
     """
-    if _format != OutputFormat.human:
-        payload = {"code": code, "message": message, "status": status, "retryable": retryable}
-        typer.echo(json.dumps({"error": payload}), err=True)
-    else:
-        err_console.print(message)
-    raise typer.Exit(1)
+    if _format == OutputFormat.human:
+        return CycloptsPanel(e)
+    report_error("usage_error", str(e).strip())
+    return Segments([])  # cyclopts prints the return value; JSON is already written
 
 
 def require_api_key(state: Any, *, partner: bool = False) -> str:
@@ -110,12 +162,9 @@ class _KeyedClient(Protocol):
     def __init__(self, api_key: str) -> None: ...
 
 
-def api_client[C: _KeyedClient](
-    ctx: typer.Context, cls: type[C], *, partner: bool = False
-) -> tuple[State, C]:
-    """Return ``(state, cls(api_key=...))`` for a command; exit 1 if no API key."""
-    state = cast("State", ctx.obj)
-    return state, cls(api_key=require_api_key(state, partner=partner))
+def api_client[C: _KeyedClient](state: State, cls: type[C], *, partner: bool = False) -> C:
+    """Return ``cls(api_key=...)`` for a command; exit 1 if no API key."""
+    return cls(api_key=require_api_key(state, partner=partner))
 
 
 def require_storage_auth(state: Any) -> None:
@@ -177,12 +226,12 @@ def output_result(
         if _format == OutputFormat.json_file:
             _write_json_file(data)
         else:
-            typer.echo(json.dumps(data, indent=2, default=str))
+            echo(json.dumps(data, indent=2, default=str))
         return
 
     # Passthrough for plain strings and other non-dict/list scalars
     if not isinstance(data, dict | list):
-        typer.echo(str(data))
+        echo(data)
         return
 
     # Normalize single dict to list so all rendering uses the same code path
@@ -191,7 +240,7 @@ def output_result(
     # Guard: list of scalars — render each element as a plain line
     if rows and not isinstance(rows[0], dict):
         for item in rows:
-            typer.echo(str(item))
+            echo(item)
         return
 
     if not rows:
@@ -232,7 +281,7 @@ def _cell(value: object) -> str:
     return str(value)
 
 
-def parse_set_pairs(pairs: list[str]) -> dict[str, Any]:
+def parse_set_pairs(pairs: Iterable[str]) -> dict[str, Any]:
     """Parse repeated ``--set KEY=VALUE`` options into an update dict.
 
     Values are read as JSON when possible (``false`` -> False, ``600`` -> 600), so
