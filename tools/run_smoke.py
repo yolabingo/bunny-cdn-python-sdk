@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import getpass
 import os
-import subprocess
+import subprocess  # noqa: S404 - runs pytest, a fixed command
 import sys
 
 ENV = "BUNNYCDN_API_PYTEST"
@@ -40,7 +40,7 @@ def main(argv: list[str]) -> int:
         print(MISSING, file=sys.stderr)
         return 1
     pytest = [sys.executable, "-m", "pytest", "tests/smoke", "-m", "smoke", "--no-cov", "-v"]
-    return subprocess.call([*pytest, *args], env=env)
+    return subprocess.call([*pytest, *args], env=env)  # noqa: S603 - argv list, no shell
 
 
 if __name__ == "__main__":
