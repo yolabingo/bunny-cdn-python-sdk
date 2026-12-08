@@ -156,6 +156,7 @@ def test_invoice_stdout(runner, tmp_path, monkeypatch) -> None:
         result = _invoke(runner, "customer invoice u1 7 -o -")
     assert result.exit_code == 0, result.output
     assert result.stdout_bytes.startswith(b"%PDF-3")
+    assert "%PDF-3" in result.output  # binary stdout reaches the combined capture too
     assert not list(tmp_path.iterdir())
 
 

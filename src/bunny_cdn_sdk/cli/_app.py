@@ -1,32 +1,38 @@
-"""Root Typer application, State dataclass, and top-level callback."""
+"""Root cyclopts application (``core_app``), the meta-app launcher, and top-level commands."""
 
 from __future__ import annotations
 
 import logging
+import os
+import sys
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Annotated, Any
 
-import typer
-from typer.core import TyperGroup
+import cyclopts
+from cyclopts import App, Group, Parameter
 
 from bunny_cdn_sdk import __version__, core
 from bunny_cdn_sdk.cli._dns_zone import dns_zone_app
 from bunny_cdn_sdk.cli._load_balancer import load_balancer_app
 from bunny_cdn_sdk.cli._logs import EPILOG as LOGS_EPILOG
 from bunny_cdn_sdk.cli._logs import logs_cmd
-from bunny_cdn_sdk.cli._options import date_range, examples, from_option, to_option
+from bunny_cdn_sdk.cli._options import FOOTER, From, To, UsageError, date_range, examples
 from bunny_cdn_sdk.cli._output import (
+    Injected,
     OutputFormat,
+    State,
     api_client,
+    echo,
+    format_input_error,
     output_result,
+    report_error,
     sdk_errors,
-    set_output_format,
+    set_state,
 )
 from bunny_cdn_sdk.cli._partner import partner_app
 from bunny_cdn_sdk.cli._pull_zone import pull_zone_app
-from bunny_cdn_sdk.cli._schema import add_footer, build_schema
+from bunny_cdn_sdk.cli._schema import build_schema
 from bunny_cdn_sdk.cli._shield import shield_app
 from bunny_cdn_sdk.cli._storage import storage_app
 from bunny_cdn_sdk.cli._storage_zone import storage_zone_app
@@ -37,117 +43,140 @@ if TYPE_CHECKING:
     from bunny_cdn_sdk.models.core import PullZoneModel, StatisticsModel
 
 # Help panels group the top-level commands in `bunnycdn --help`, in this order.
-_CDN, _STORAGE, _NETWORK = "CDN", "Storage", "DNS & Load Balancing"
-_STREAM, _SECURITY, _ACCOUNT = "Stream", "Security", "Account"
-_PARTNER, _TOOLS = "Partner (uses --partner-api-key)", "CLI LLM Tools"
-_PANELS = [_CDN, _STORAGE, _NETWORK, _STREAM, _SECURITY, _ACCOUNT, _PARTNER, _TOOLS]
+_CDN, _STORAGE, _NETWORK, _STREAM, _SECURITY, _ACCOUNT, _PARTNER, _TOOLS = (
+    Group(name, sort_key=i)
+    for i, name in enumerate(
+        (
+            "CDN",
+            "Storage",
+            "DNS & Load Balancing",
+            "Stream",
+            "Security",
+            "Account",
+            "Partner (uses --partner-api-key)",
+            "CLI LLM Tools",
+        )
+    )
+)
 
 
-class _PanelOrderGroup(TyperGroup):
-    """List commands panel by panel (Typer otherwise puts all commands before sub-groups)."""
-
-    def list_commands(self, ctx: Any) -> list[str]:  # Click context (vendored by Typer)
-        def panel(name: str) -> int:
-            p = getattr(self.commands[name], "rich_help_panel", None)
-            return _PANELS.index(p) if p in _PANELS else len(_PANELS)
-
-        return sorted(super().list_commands(ctx), key=panel)
+def _blank_is_unset(type_: Any, tokens: Any) -> Any:
+    """Converter: an empty env var (``BUNNY_DEBUG=``) means unset, as it did under Click."""
+    return cyclopts.convert(type_, tokens) if tokens[0].value else None
 
 
-app = typer.Typer(cls=_PanelOrderGroup, no_args_is_help=True, help="Bunny CDN management CLI.")
+core_app = App(
+    name="bunnycdn",
+    help="Bunny CDN management CLI.",
+    help_format="rich",
+    help_formatter="plain" if os.environ.get("BUNNY_PLAIN_HELP") else "default",
+    help_epilogue=FOOTER,  # sub-apps and commands inherit it; `examples()` adds it to theirs
+    error_formatter=format_input_error,
+    version=__version__,
+    default_parameter=Parameter(negative=""),  # no --no-yes / --empty-tag variants
+)
+core_app.command(pull_zone_app)
+pull_zone_app.group = _CDN
+core_app.command(logs_cmd, name="logs", group=_CDN, help_epilogue=LOGS_EPILOG)
+core_app.command(storage_zone_app)
+storage_zone_app.group = _STORAGE
+core_app.command(storage_app)
+storage_app.group = _STORAGE
+core_app.command(dns_zone_app)
+dns_zone_app.group = _NETWORK
+core_app.command(load_balancer_app)
+load_balancer_app.group = _NETWORK
+core_app.command(video_library_app)
+video_library_app.group = _STREAM
+core_app.command(shield_app)
+shield_app.group = _SECURITY
+core_app.command(partner_app)
+partner_app.group = _PARTNER
 
-app.add_typer(pull_zone_app, name="pull-zone", rich_help_panel=_CDN)
-app.command("logs", rich_help_panel=_CDN, epilog=LOGS_EPILOG)(logs_cmd)
-app.add_typer(storage_zone_app, name="storage-zone", rich_help_panel=_STORAGE)
-app.add_typer(storage_app, name="storage", rich_help_panel=_STORAGE)
-app.add_typer(dns_zone_app, name="dns-zone", rich_help_panel=_NETWORK)
-app.add_typer(load_balancer_app, name="load-balancer", rich_help_panel=_NETWORK)
-app.add_typer(video_library_app, name="video-library", rich_help_panel=_STREAM)
-app.add_typer(shield_app, name="shield", rich_help_panel=_SECURITY)
-app.add_typer(partner_app, name="partner", rich_help_panel=_PARTNER)
+# The meta app owns the global options: `bunnycdn [GLOBAL OPTIONS] COMMAND ...`. It is the
+# entry point (`bunny_cdn_sdk.cli:app`); `core_app` is the command tree it dispatches into.
+app = core_app.meta
+app.group_parameters = Group("Global options", sort_key=-1)
+app.error_formatter = format_input_error
 
 
-@dataclass
-class State:
-    """Auth context and global flags — stored on ctx.obj by @app.callback()."""
-
-    api_key: str = field(default="")
-    partner_api_key: str = field(default="")
-    storage_key: str = field(default="")
-    zone_name: str = field(default="")
-    region: str = field(default="falkenstein")
-    output_format: OutputFormat = field(default=OutputFormat.human)
-
-    @property
-    def json_output(self) -> bool:
-        """True for ``json`` and ``json-file``: commands emit JSON instead of tables."""
-        return self.output_format != OutputFormat.human
-
-
-@app.callback()
+@app.default
 def main(
-    ctx: typer.Context,
-    api_key: str = typer.Option(
-        "",
-        envvar="BUNNY_API_KEY",
-        help=(
-            "Bunny account API key, used by every command except `partner`. "
-            "Prefer BUNNY_API_KEY env var."
+    *tokens: Annotated[str, Parameter(show=False, allow_leading_hyphen=True)],
+    api_key: Annotated[
+        str,
+        Parameter(
+            env_var="BUNNY_API_KEY",
+            show_default=False,
+            help="Bunny account API key, used by every command except `partner`.",
         ),
-    ),
-    partner_api_key: str = typer.Option(
-        "",
-        envvar="BUNNY_PARTNER_API_KEY",
-        help=(
-            "Partner API key (from your partner account), used only by `partner` commands; "
-            "falls back to --api-key. Prefer BUNNY_PARTNER_API_KEY env var."
+    ] = "",
+    partner_api_key: Annotated[
+        str,
+        Parameter(
+            env_var="BUNNY_PARTNER_API_KEY",
+            show_default=False,
+            help="Partner API key, used only by `partner` commands; falls back to --api-key.",
         ),
-    ),
-    storage_key: str = typer.Option(
-        "",
-        envvar="BUNNY_STORAGE_KEY",
-        help="Bunny Storage Zone password. Prefer BUNNY_STORAGE_KEY env var.",
-    ),
-    zone_name: str = typer.Option(
-        "",
-        envvar="BUNNY_STORAGE_ZONE",
-        help="Bunny Storage Zone name. Prefer BUNNY_STORAGE_ZONE env var.",
-    ),
-    region: str = typer.Option(
-        "falkenstein",
-        envvar="BUNNY_STORAGE_REGION",
-        help=f"Storage region: {', '.join(REGION_MAP)}. Prefer BUNNY_STORAGE_REGION env var.",
-    ),
-    output_format: OutputFormat = typer.Option(
-        OutputFormat.human,
-        "--output-format",
-        envvar="BUNNY_OUTPUT_FORMAT",
-        case_sensitive=False,
-        help=(
-            "human: tables and text. json: JSON on stdout. json-file: JSON written to a new "
-            "temp file whose path is printed. With json/json-file, errors are JSON on stderr."
+    ] = "",
+    storage_key: Annotated[
+        str,
+        Parameter(
+            env_var="BUNNY_STORAGE_KEY", show_default=False, help="Bunny Storage Zone password."
         ),
-    ),
-    debug: bool = typer.Option(
-        False,
-        "--debug",
-        envvar="BUNNY_DEBUG",
-        help="Log SDK debug output to stderr, including API responses that differ from the spec.",
-    ),
+    ] = "",
+    zone_name: Annotated[
+        str,
+        Parameter(
+            env_var="BUNNY_STORAGE_ZONE", show_default=False, help="Bunny Storage Zone name."
+        ),
+    ] = "",
+    region: Annotated[
+        str,
+        Parameter(env_var="BUNNY_STORAGE_REGION", help=f"Storage region: {', '.join(REGION_MAP)}."),
+    ] = "falkenstein",
+    output_format: Annotated[
+        OutputFormat,
+        Parameter(
+            env_var="BUNNY_OUTPUT_FORMAT",
+            converter=_blank_is_unset,
+            help=(
+                "human: tables and text. json: JSON on stdout. json-file: JSON written to a new "
+                "temp file whose path is printed. With json/json-file, errors are JSON on stderr."
+            ),
+        ),
+    ] = OutputFormat.human,
+    debug: Annotated[
+        bool,
+        Parameter(
+            env_var="BUNNY_DEBUG",
+            converter=_blank_is_unset,
+            show_default=False,
+            help="Log SDK debug output to stderr, including API responses that differ from spec.",
+        ),
+    ] = False,
 ) -> None:
-    """Bunny CDN management CLI — auth options apply to all sub-commands."""
-    ctx.ensure_object(State)
-    state = cast("State", ctx.obj)
-    state.api_key = api_key
-    state.partner_api_key = partner_api_key
-    state.storage_key = storage_key
-    state.zone_name = zone_name
-    state.region = region
-    state.output_format = output_format
-    set_output_format(output_format)
+    """Run a command with the global options applied.
+
+    Commands that declare a ``state: Injected`` parameter receive the run's ``State``.
+    """
+    # An env var set to "" (e.g. cleared in tests) must mean "unset" for these.
+    region = region or "falkenstein"
+    output_format = output_format or OutputFormat.human
+    command_path, _, _ = core_app.parse_commands(tokens)
+    state = State(api_key, partner_api_key, storage_key, zone_name, region, output_format)
+    state.command = tuple(command_path)
+    set_state(state)
     if debug:
         logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
         logging.getLogger("bunny_cdn_sdk").setLevel(logging.DEBUG)
+    command, bound, ignored = core_app.parse_args(tokens)
+    extra = {"state": state} if "state" in ignored else {}
+    try:
+        command(*bound.args, **bound.kwargs, **extra)
+    except UsageError as exc:
+        report_error("usage_error", f"Invalid value for {exc.hint}: {exc}")
+        sys.exit(2)
 
 
 _GB = 1024**3
@@ -179,29 +208,34 @@ def _build_stats_row(name: str, stats: StatisticsModel | None) -> dict:
     }
 
 
-@app.command(
-    "purge",
-    rich_help_panel=_CDN,
-    epilog=examples(
+@core_app.command(
+    name="purge",
+    group=_CDN,
+    help_epilogue=examples(
         "bunnycdn purge https://cdn.example.com/logo.png    # one file",
         "bunnycdn purge 'https://cdn.example.com/img/*'     # all under /img/",
     ),
 )
 def purge_url_cmd(
-    ctx: typer.Context,
-    url: str = typer.Argument(
-        ..., help="Full URL to purge; a trailing * (quote it) purges everything under the path"
-    ),
+    url: Annotated[
+        str,
+        Parameter(
+            help="Full URL to purge; a trailing * (quote it) purges everything under the path"
+        ),
+    ],
+    /,
+    *,
+    state: Injected,
 ) -> None:
     """Purge a URL from the CDN cache.
 
     Bunny rate-limits purges per account: about 300/minute for exact URLs and 30/minute
     for wildcard purges and whole pull-zone purges.
     """
-    _state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         client.purge_url(url)
-        typer.echo(f"Purged: {url}")
+        echo(f"Purged: {url}")
 
 
 _STATS_COLUMNS = [
@@ -240,27 +274,26 @@ def _stats_sort_key(row: dict, field: _StatSort) -> Any:
     return -(float(val) if val != "—" else 0.0)
 
 
-@app.command(
-    "stats",
-    rich_help_panel=_CDN,
-    epilog=examples(
+@core_app.command(
+    name="stats",
+    group=_CDN,
+    help_epilogue=examples(
         "bunnycdn stats                       # last 7 days, all pull zones",
         "bunnycdn stats --from 30d --sort-by BandwidthUsed",
         "bunnycdn stats --pull-zone-id 12345 --from 2026-10-01 --to 2026-10-31",
     ),
 )
 def stats_cmd(
-    ctx: typer.Context,
-    pull_zone_id: int | None = typer.Option(
-        None, "--pull-zone-id", help="Narrow report to a single pull zone ID"
-    ),
-    from_: str = from_option("7d"),
-    to_: str = to_option("today"),
-    sort_by: _StatSort = typer.Option(
-        _StatSort.Name,
-        "--sort-by",
-        help="Column to sort by (Name sorts A→Z; others sort highest first)",
-    ),
+    *,
+    pull_zone_id: Annotated[
+        int | None, Parameter(help="Narrow report to a single pull zone ID")
+    ] = None,
+    from_: From = "7d",
+    to: To = "today",
+    sort_by: Annotated[
+        _StatSort, Parameter(help="Column to sort by (Name sorts A→Z; others sort highest first)")
+    ] = _StatSort.Name,
+    state: Injected,
 ) -> None:
     """Display CDN statistics per pull zone.
 
@@ -268,9 +301,9 @@ def stats_cmd(
     --from's day through --to's day (--from 12h means today, or yesterday and today
     before noon UTC).
     """
-    state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
 
-    start, end = date_range(from_, to_)
+    start, end = date_range(from_, to)
     date_from, date_to = start.date().isoformat(), end.date().isoformat()  # whole days
 
     with sdk_errors():
@@ -330,7 +363,7 @@ def stats_cmd(
         )
 
         if not state.json_output:
-            typer.echo(f"  {date_from} → {date_to}  ({days} days)")
+            echo(f"  {date_from} → {date_to}  ({days} days)")
 
 
 _BILLING_COLUMNS = [
@@ -346,20 +379,23 @@ _BILLING_COLUMNS = [
 ]
 
 
-@app.command("billing", rich_help_panel=_ACCOUNT)
-def billing_cmd(ctx: typer.Context) -> None:
+@core_app.command(name="billing", group=_ACCOUNT)
+def billing_cmd(*, state: Injected) -> None:
     """Display account billing summary."""
-    state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
 
     with sdk_errors():
         billing = client.get_billing()
         output_result(billing, columns=_BILLING_COLUMNS, json_mode=state.json_output)
 
 
-@app.command("schema", rich_help_panel=_TOOLS)
+@core_app.command(name="schema", group=_TOOLS)
 def schema_cmd() -> None:
     """Print every command, argument, option and env var as JSON (for scripts and AI agents)."""
-    output_result(build_schema(app, "bunnycdn", __version__), json_mode=True)
+    output_result(build_schema(core_app, __version__), json_mode=True)
 
 
-add_footer(app)  # last, so it reaches every command registered above
+@core_app.command(name="docs", group=_TOOLS)
+def docs_cmd() -> None:
+    """Print the full command reference as Markdown (also saved as docs/CLI.md)."""
+    echo(core_app.generate_docs().rstrip("\n"))

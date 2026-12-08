@@ -40,8 +40,8 @@ uv run poe install-deps   # uv sync --all-groups --all-extras
 ### Checks
 ```bash
 uv run poe lint-fix       # ruff check --fix + ruff format on src/ tests/ (the CI autofix job runs this)
-uv run poe test-lint      # lint-fix, then prek on all files
-uv run poe test-lint-check  # check-only: ruff check + ruff format --diff, then prek; fails instead of fixing
+uv run poe test-lint      # lint-fix, cli-docs, then prek on all files
+uv run poe test-lint-check  # check-only: ruff check + ruff format --diff + cli-docs-check, then prek; fails instead of fixing
 uv run poe test-type      # ty check src/
 uv run poe test-audit     # uv audit: known vulnerabilities in uv.lock (also a prek hook; CI skips the hook and runs this as a non-blocking step)
 uv run poe test-pytest    # pytest in parallel, fails under 80% coverage
@@ -52,10 +52,11 @@ uv run poe test-ci        # test-lint-check → test-type → api-types-check �
 
 ### Live smoke tests
 
-`tests/smoke/` calls the real Bunny API. These tests are marked `smoke`, left out of every other pytest run (including `test-all` and CI), and skipped unless `BUNNYCDN_API_PYTEST` holds an account API key. Use a test account: a run creates a pull zone named `pytest-smoke-<epoch>-<hex>`, changes its settings, edge rules and hostnames, purges its cache, reads its stats and logs, and deletes it. Leftover `pytest-smoke-*` zones more than an hour old are deleted when the next run starts.
+`tests/smoke/` calls the real Bunny API. These tests are marked `smoke`, left out of every other pytest run (including `test-all` and CI). `test-smoke` (`tools/run_smoke.py`) reads the account API key from `BUNNYCDN_API_PYTEST`, or from stdin with `--stdin`, and stops with an error if neither gives one. Other arguments go to pytest. Use a test account: a run creates a pull zone named `pytest-smoke-<epoch>-<hex>`, changes its settings, edge rules and hostnames, purges its cache, reads its stats and logs, and deletes it. Leftover `pytest-smoke-*` zones more than an hour old are deleted when the next run starts.
 
 ```bash
 BUNNYCDN_API_PYTEST=... uv run poe test-smoke   # or: ksm exec / op run -- uv run poe test-smoke
+uv run poe test-smoke --stdin                  # hidden prompt on a terminal; or pipe it: op read ... | uv run poe test-smoke --stdin
 ```
 
 The custom hostname test adds `<zone name>.smoke.test` to the zone and removes it again, without changing DNS. `.test` is a reserved top-level domain that no other account can own (Bunny refuses hostnames under domains owned by other accounts). To use a domain on your own account instead, set `BUNNYCDN_PYTEST_DOMAIN`.
@@ -66,6 +67,14 @@ Timeouts: 30 s per HTTP request (with 2 retries on 429 and 5xx responses and on 
 ```bash
 uv run poe build          # Clean build/, dist/ and build wheel + sdist into dist/
 ```
+
+### CLI docs
+```bash
+uv run poe cli-docs        # Regenerate docs/CLI.md from `bunnycdn docs` (test-lint runs this, so test-all keeps it current)
+uv run poe cli-docs-check  # Exit 1 if docs/CLI.md is out of date (test-lint-check runs this, so CI fails on drift)
+```
+
+`docs/CLI.md` is generated: don't edit it by hand. Change command docstrings and `help=` text instead.
 
 ### Version
 ```bash
@@ -175,7 +184,7 @@ open htmlcov/index.html  # macOS
 ### "command not found: uv"
 Install: https://github.com/astral-sh/uv
 
-### `ty` reports `Cannot resolve imported module typer`
+### `ty` reports `Cannot resolve imported module cyclopts`
 The CLI extra isn't installed. Run `uv run poe install-deps`.
 
 ### prek reports `jactionlint` not found

@@ -10,10 +10,9 @@ import sys
 from datetime import UTC, datetime
 
 import pytest
-import typer
 
 from bunny_cdn_sdk.cli import app
-from bunny_cdn_sdk.cli._options import date_range, when
+from bunny_cdn_sdk.cli._options import UsageError, date_range, when
 
 NOW = datetime(2026, 11, 17, 15, 30, tzinfo=UTC)
 
@@ -39,13 +38,13 @@ def test_when_formats(value: str, expected: str) -> None:
 
 @pytest.mark.parametrize("value", ["", "7 days", "-1d", "31/01/2026", "1y"])
 def test_when_rejects_unknown(value: str) -> None:
-    with pytest.raises(typer.BadParameter, match="can't read"):
+    with pytest.raises(UsageError, match="can't read"):
         when(value, hint="--from", now=NOW)
 
 
 def test_date_range_order() -> None:
     assert date_range("7d", "now", now=NOW) == (when("7d", hint="", now=NOW), NOW)
-    with pytest.raises(typer.BadParameter, match="is after"):
+    with pytest.raises(UsageError, match="is after"):
         date_range("today", "yesterday", now=NOW)
 
 
@@ -64,8 +63,8 @@ def test_examples_and_footer_in_rich_help(runner) -> None:
 
 
 def test_examples_stay_one_per_line_in_plain_help() -> None:
-    # Subprocess because Typer reads TYPER_USE_RICH at import time.
-    env = {**os.environ, "NO_COLOR": "1", "TYPER_USE_RICH": "0"}
+    # Subprocess because the help formatter is chosen at import time.
+    env = {**os.environ, "NO_COLOR": "1", "BUNNY_PLAIN_HELP": "1"}
     code = "from bunny_cdn_sdk.cli import app; app()"
     out = subprocess.run(  # noqa: S603
         [sys.executable, "-c", code, "stats", "--help"],

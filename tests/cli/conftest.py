@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-# Force-disable Rich color output before any Rich/typer imports.
+# Force-disable Rich color output before any Rich imports.
 # Rich caches terminal detection at import time; setting these here
 # ensures plain text output in CliRunner regardless of CI environment
 # (GitHub Actions sets FORCE_COLOR=1 which would otherwise override NO_COLOR).
@@ -12,7 +12,8 @@ os.environ["NO_COLOR"] = "1"
 os.environ["FORCE_COLOR"] = "0"
 
 import pytest
-from typer.testing import CliRunner
+
+from tests.cli_runner import CliRunner
 
 
 @pytest.fixture
@@ -30,12 +31,12 @@ def runner() -> CliRunner:
 
 @pytest.fixture(autouse=True)
 def _plain_errors():
-    """Reset the output format, which the root callback sets per run."""
-    from bunny_cdn_sdk.cli import _output
+    """Reset the output format, which the meta-app launcher sets per run."""
+    from bunny_cdn_sdk.cli._output import State, set_state
 
-    _output.set_output_format(_output.OutputFormat.human)
+    set_state(State())
     yield
-    _output.set_output_format(_output.OutputFormat.human)
+    set_state(State())
 
 
 FROZEN_NOW = "2026-01-02T12:00:00+00:00"

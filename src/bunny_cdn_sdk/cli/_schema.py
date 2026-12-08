@@ -1,44 +1,20 @@
-"""Machine-readable description of the CLI (``bunnycdn schema``) and the help footer.
-
-Typer vendors Click privately, so commands and params are duck-typed (``Any``).
-"""
+"""Machine-readable description of the CLI (``bunnycdn schema``), built on cyclopts's public API."""
 
 from __future__ import annotations
 
-from typing import Any, get_args
+from enum import Enum
+from types import UnionType
+from typing import TYPE_CHECKING, Any, Union, get_args, get_origin
 
-import typer
-import typer.core
+if TYPE_CHECKING:
+    from cyclopts import App, Argument
 
-SCHEMA_VERSION = 1
-
-_FOOTER_TEXT = (
-    "Scripts and AI agents: `bunnycdn schema` prints every command as JSON; "
-    "--output-format json|json-file gives JSON output. "
-    "NO_COLOR=1 TYPER_USE_RICH=0 give plain text."
-)
-# Rich renders the markup dim; plain help (TYPER_USE_RICH=0) would print it literally.
-FOOTER = f"[dim]{_FOOTER_TEXT}[/dim]" if typer.core.HAS_RICH else _FOOTER_TEXT
-
-
-def _with_footer(epilog: Any) -> str:
-    # Idempotent: add_footer may run more than once on the same app (e.g. in tests).
-    if not isinstance(epilog, str) or not epilog or epilog == FOOTER:
-        return FOOTER
-    return epilog if epilog.endswith(FOOTER) else f"{epilog}\n\n{FOOTER}"
-
-
-def add_footer(app: typer.Typer) -> None:
-    """Append the footer to the help epilog (e.g. examples) of ``app`` and every command."""
-    app.info.epilog = _with_footer(app.info.epilog)
-    for cmd in app.registered_commands:
-        cmd.epilog = _with_footer(cmd.epilog)
-    for group in app.registered_groups:
-        if group.typer_instance is not None:
-            add_footer(group.typer_instance)
+SCHEMA_VERSION = 1  # same shape as the Typer-era schema; choices now list the accepted spellings
 
 
 def _jsonable(value: Any) -> Any:
+    if isinstance(value, Enum):
+        return value.value
     if value is None or isinstance(value, str | int | float | bool):
         return value
     if isinstance(value, list | tuple):
@@ -46,63 +22,58 @@ def _jsonable(value: Any) -> Any:
     return str(value)
 
 
-def _type_and_choices(p: Any) -> tuple[str, Any]:
-    if hasattr(p, "type"):  # typer < 0.29: Click ParamType
-        return p.type.name, getattr(p.type, "choices", None)
-    # typer >= 0.29 dropped `.type`; rebuild Click's names so schema_version 1 output is unchanged.
-    d = p.type_descriptor
-    if d.is_choice:
-        return "choice", [getattr(c, "value", c) for c in d.choices or ()]
-    if d.is_ranged:
-        return f"{d.ranged_type_name} range", None
-    # Click reported a list's item type; `multiple` carries the list-ness.
-    name = get_args(d.annotation)[0].__name__ if d.is_list else p.bare_type()
-    return {"bool": "boolean"}.get(name, name), None
-
-
-def _param(p: Any) -> dict[str, Any]:
-    type_name, choices = _type_and_choices(p)
+def _param(arg: Argument) -> dict[str, Any]:
+    hint = arg.hint
+    if get_origin(hint) in {Union, UnionType}:  # X | None -> X
+        hint = next(a for a in get_args(hint) if a is not type(None))
+    multiple = get_origin(hint) in {list, tuple}
+    item = get_args(hint)[0] if multiple else hint
+    choices = [_jsonable(c) for c in arg.get_choices() or ()]  # enums and Literals
+    type_name = "choice" if choices else getattr(item, "__name__", str(item))
+    is_option = not arg.is_positional_only()
+    default = arg.field_info.default
     return {
-        "name": max(p.opts, key=len) if p.param_type_name == "option" else p.name,
-        "kind": p.param_type_name,
-        "type": type_name,
-        "required": p.required,
-        "multiple": p.multiple,
-        "is_flag": getattr(p, "is_flag", False),
-        "default": _jsonable(p.default),
-        "envvar": p.envvar,
-        "choices": _jsonable(list(choices)) if choices else None,
-        "help": getattr(p, "help", None),
+        "name": next((n for n in arg.names if n.startswith("--")), arg.names[0])
+        if is_option
+        else arg.names[0].lower(),
+        "kind": "option" if is_option else "argument",
+        "type": {"bool": "boolean"}.get(type_name, type_name),
+        "required": arg.required,
+        "multiple": multiple,
+        "is_flag": arg.is_flag(),
+        "default": None if arg.required or default is arg.field_info.empty else _jsonable(default),
+        "envvar": next(iter(arg.parameter.env_var or ()), None),
+        "choices": choices or None,
+        "help": arg.parameter.help,
     }
 
 
-def _summary(cmd: Any) -> str:
-    return (cmd.help or "").strip().split("\n", 1)[0]
+def _params(app: App) -> list[dict[str, Any]]:
+    args = app.assemble_argument_collection(parse_docstring=True)
+    return [_param(a) for a in args if a.show and a.parameter.parse is not False]
 
 
-def _params(cmd: Any) -> list[dict[str, Any]]:
-    return [_param(p) for p in cmd.params if p.name != "help"]
+def _leaves(app: App, path: str) -> list[dict[str, Any]]:
+    subs = {
+        name: sub
+        for name, sub in sorted(app.resolved_commands().items())
+        if sub.show and not name.startswith("-")  # skip the built-in --help/--version
+    }
+    if not subs:
+        return [
+            {"command": path, "help": (app.help or "").split("\n", 1)[0], "params": _params(app)}
+        ]
+    return [leaf for name, sub in subs.items() for leaf in _leaves(sub, f"{path} {name}")]
 
 
-def _leaves(cmd: Any, path: str) -> list[dict[str, Any]]:
-    if not hasattr(cmd, "commands"):  # a command, not a group
-        return [{"command": path, "help": _summary(cmd), "params": _params(cmd)}]
-    return [
-        leaf
-        for name, sub in sorted(cmd.commands.items())
-        if not sub.hidden
-        for leaf in _leaves(sub, f"{path} {name}")
-    ]
-
-
-def build_schema(app: typer.Typer, name: str, version: str) -> dict[str, Any]:
-    """Describe ``app``: global options plus one entry per runnable command."""
-    root = typer.main.get_command(app)
+def build_schema(core_app: App, version: str) -> dict[str, Any]:
+    """Describe ``core_app``: global options (from its meta app) plus one entry per command."""
+    name = core_app.name[0]
     return {
         "schema_version": SCHEMA_VERSION,
         "name": name,
         "version": version,
         "usage": f"{name} [GLOBAL OPTIONS] COMMAND [ARGS]...",
-        "global_options": _params(root),
-        "commands": _leaves(root, name),
+        "global_options": _params(core_app.meta),
+        "commands": _leaves(core_app, name),
     }

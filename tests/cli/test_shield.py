@@ -164,3 +164,13 @@ def test_delete_error(runner, args, method, pos) -> None:
     with patch("bunny_cdn_sdk.shield.ShieldClient", autospec=True) as M:
         getattr(M.return_value, method).side_effect = _exc()
         assert _invoke(runner, args + " -y").exit_code == 1
+
+
+@pytest.mark.parametrize(
+    "args", ["zone update 1", "waf custom-rule create 1", "bot-detection update 1"]
+)
+def test_set_required_where_body_needed(runner, args) -> None:
+    with patch("bunny_cdn_sdk.shield.ShieldClient", autospec=True) as M:
+        result = runner.invoke(app, ["--api-key", "k", "shield", *args.split()])
+    assert result.exit_code == 2, result.output
+    assert not M.return_value.method_calls

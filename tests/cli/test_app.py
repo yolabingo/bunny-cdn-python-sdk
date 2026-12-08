@@ -10,7 +10,6 @@ from io import StringIO
 from unittest.mock import MagicMock
 
 import pytest
-import typer
 from rich.console import Console
 
 from bunny_cdn_sdk._exceptions import (
@@ -41,7 +40,7 @@ def test_help_contains_bunny(runner) -> None:
 
 
 def test_no_args_shows_help(runner) -> None:
-    # no_args_is_help=True — Typer shows help and exits 2 in CliRunner context
+    # a group with no sub-command shows its help
     result = runner.invoke(app, [])
     assert result.exit_code in {0, 2}
     assert "usage" in result.output.lower() or "bunny" in result.output.lower()
@@ -54,9 +53,9 @@ def test_nested_group_no_args_shows_help(runner, group) -> None:
 
 
 def test_plain_output_for_machine_use() -> None:
-    # README "Scripts and other machine use": NO_COLOR + TYPER_USE_RICH=0 give plain help.
-    # Subprocess because Typer reads TYPER_USE_RICH at import time.
-    env = {**os.environ, "NO_COLOR": "1", "TYPER_USE_RICH": "0", "COLUMNS": "200"}
+    # README "Scripts and other machine use": NO_COLOR + BUNNY_PLAIN_HELP=1 give plain help.
+    # Subprocess because the help formatter is chosen at import time.
+    env = {**os.environ, "NO_COLOR": "1", "BUNNY_PLAIN_HELP": "1", "COLUMNS": "200"}
     code = "from bunny_cdn_sdk.cli import app; app()"
     out = subprocess.run(  # noqa: S603
         [sys.executable, "-c", code, "partner", "--help"],
@@ -90,59 +89,59 @@ def _mock_exc(
 
 
 def test_sdk_errors_catches_authentication_error() -> None:
-    with pytest.raises(typer.Exit) as exc_info:
+    with pytest.raises(SystemExit) as exc_info:
         with sdk_errors():
             raise _mock_exc(BunnyAuthenticationError, 401, "Unauthorized")
-    assert exc_info.value.exit_code == 1
+    assert exc_info.value.code == 1
 
 
 def test_sdk_errors_catches_not_found_error() -> None:
-    with pytest.raises(typer.Exit) as exc_info:
+    with pytest.raises(SystemExit) as exc_info:
         with sdk_errors():
             raise _mock_exc(BunnyNotFoundError, 404, "Zone not found")
-    assert exc_info.value.exit_code == 1
+    assert exc_info.value.code == 1
 
 
 def test_sdk_errors_catches_rate_limit_error() -> None:
-    with pytest.raises(typer.Exit) as exc_info:
+    with pytest.raises(SystemExit) as exc_info:
         with sdk_errors():
             raise _mock_exc(BunnyRateLimitError, 429, "Too Many Requests")
-    assert exc_info.value.exit_code == 1
+    assert exc_info.value.code == 1
 
 
 def test_sdk_errors_catches_server_error() -> None:
-    with pytest.raises(typer.Exit) as exc_info:
+    with pytest.raises(SystemExit) as exc_info:
         with sdk_errors():
             raise _mock_exc(BunnyServerError, 500, "Internal Server Error")
-    assert exc_info.value.exit_code == 1
+    assert exc_info.value.code == 1
 
 
 def test_sdk_errors_catches_api_error() -> None:
-    with pytest.raises(typer.Exit) as exc_info:
+    with pytest.raises(SystemExit) as exc_info:
         with sdk_errors():
             raise _mock_exc(BunnyAPIError, 422, "Unprocessable Entity")
-    assert exc_info.value.exit_code == 1
+    assert exc_info.value.code == 1
 
 
 def test_sdk_errors_catches_connection_error() -> None:
-    with pytest.raises(typer.Exit) as exc_info:
+    with pytest.raises(SystemExit) as exc_info:
         with sdk_errors():
             raise BunnyConnectionError("connection refused")
-    assert exc_info.value.exit_code == 1
+    assert exc_info.value.code == 1
 
 
 def test_sdk_errors_catches_timeout_error() -> None:
-    with pytest.raises(typer.Exit) as exc_info:
+    with pytest.raises(SystemExit) as exc_info:
         with sdk_errors():
             raise BunnyTimeoutError("timed out")
-    assert exc_info.value.exit_code == 1
+    assert exc_info.value.code == 1
 
 
 def test_sdk_errors_catches_value_error() -> None:
-    with pytest.raises(typer.Exit) as exc_info:
+    with pytest.raises(SystemExit) as exc_info:
         with sdk_errors():
             raise ValueError("bad argument")
-    assert exc_info.value.exit_code == 1
+    assert exc_info.value.code == 1
 
 
 def test_sdk_errors_passes_through_success() -> None:
@@ -307,3 +306,44 @@ def test_debug_flag_enables_sdk_debug_logging(runner, monkeypatch) -> None:
     assert sdk_logger.level == logging.NOTSET
     assert runner.invoke(app, ["--debug", "schema"]).exit_code == 0
     assert sdk_logger.level == logging.DEBUG
+
+
+@pytest.mark.parametrize("var", ["BUNNY_OUTPUT_FORMAT", "BUNNY_DEBUG"])
+def test_empty_env_var_is_unset(runner, var) -> None:
+    result = runner.invoke(app, ["schema"], env={var: ""})
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["schema_version"]
+
+
+@pytest.mark.parametrize(
+    ("args", "needle"),
+    [
+        (["pull-zon"], 'Did you mean "pull-zone"'),  # cyclopts parse error
+        (["pull-zone", "get", "abc"], "Invalid value for ID"),  # cyclopts conversion error
+        (["logs", "1", "--from", "nonsense"], "Invalid value for --from"),  # our UsageError
+    ],
+)
+@pytest.mark.parametrize("fmt", ["json", "json-file"])
+def test_input_errors_are_json_in_json_formats(runner, args, needle, fmt) -> None:
+    result = runner.invoke(app, ["--api-key", "k", "--output-format", fmt, *args])
+    assert result.exit_code == 2
+    assert not result.stdout
+    (line,) = result.stderr.splitlines()  # exactly one JSON line, nothing else
+    error = json.loads(line)["error"]
+    assert error["code"] == "usage_error"
+    assert needle in error["message"]
+
+
+def test_input_errors_stay_text_in_human_format(runner) -> None:
+    result = runner.invoke(app, ["--api-key", "k", "pull-zon"])
+    assert result.exit_code == 2
+    assert "Did you mean" in result.stderr
+    assert not result.stderr.lstrip().startswith("{")
+
+
+def test_docs_prints_markdown_reference(runner) -> None:
+    result = runner.invoke(app, ["docs"])
+    assert result.exit_code == 0, result.output
+    assert result.stdout.startswith("# bunnycdn\n")
+    assert "bunnycdn pull-zone list" in result.stdout
+    assert "BUNNY_API_KEY" in result.stdout

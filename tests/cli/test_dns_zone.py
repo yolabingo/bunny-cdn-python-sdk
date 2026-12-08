@@ -111,6 +111,16 @@ def test_dns_zone_delete_prompt_aborted(runner) -> None:
     assert result.exit_code != 0
 
 
+def test_dns_zone_delete_prompt_without_stdin_aborts(runner) -> None:
+    with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
+        MockClient.return_value.get_dns_zone.return_value = DNS_ZONE
+        result = runner.invoke(app, ["--api-key", "k", "dns-zone", "delete", "10"])  # EOF
+    assert result.exit_code == 1
+    assert result.exception is None
+    assert "Aborted!" in result.output
+    MockClient.return_value.delete_dns_zone.assert_not_called()
+
+
 def test_dns_zone_delete_not_found(runner) -> None:
     with patch("bunny_cdn_sdk.core.CoreClient", autospec=True) as MockClient:
         MockClient.return_value.get_dns_zone.side_effect = _mock_exc(BunnyNotFoundError, 404)

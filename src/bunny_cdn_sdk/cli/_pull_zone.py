@@ -2,103 +2,109 @@
 
 from __future__ import annotations
 
-import typer
+from typing import Annotated
+
+from cyclopts import App, Parameter
 from rich.table import Table
 from rich.text import Text
 
 from bunny_cdn_sdk import core
-from bunny_cdn_sdk.cli._options import SET_HELP, examples
+from bunny_cdn_sdk.cli._options import Set, Yes, examples
 from bunny_cdn_sdk.cli._output import (
+    Injected,
     api_client,
+    confirm,
     console,
+    echo,
     output_result,
     parse_set_pairs,
     sdk_errors,
 )
 
-pull_zone_app = typer.Typer(no_args_is_help=True, help="Manage Bunny CDN pull zones.")
+pull_zone_app = App(name="pull-zone", help="Manage Bunny CDN pull zones.")
 _COLUMNS = ["Name", "OriginUrl", "Enabled", "Id"]
 
 
-@pull_zone_app.command("list")
-def list_zones(ctx: typer.Context) -> None:
+@pull_zone_app.command(name="list")
+def list_zones(*, state: Injected) -> None:
     """List all pull zones."""
-    state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         zones = sorted(client.iter_pull_zones(), key=lambda z: z.get("Name") or "")
         output_result(zones, columns=_COLUMNS, json_mode=state.json_output)
 
 
-@pull_zone_app.command("get")
-def get_zone(
-    ctx: typer.Context,
-    id: int = typer.Argument(..., help="Pull zone ID"),
-) -> None:
+@pull_zone_app.command(name="get")
+def get_zone(id: Annotated[int, Parameter(help="Pull zone ID")], /, *, state: Injected) -> None:
     """Get a pull zone by ID."""
-    state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         zone = client.get_pull_zone(id)
         output_result(zone, columns=_COLUMNS, json_mode=state.json_output)
 
 
 @pull_zone_app.command(
-    "create",
-    epilog=examples(
+    name="create",
+    help_epilogue=examples(
         "bunnycdn pull-zone create --name my-site \\",
         "  --origin-url https://origin.example.com",
     ),
 )
 def create_zone(
-    ctx: typer.Context,
-    name: str = typer.Option(
-        ...,
-        "--name",
-        help="Pull zone name: lowercase letters, numbers and hyphens; becomes NAME.b-cdn.net",
-    ),
-    origin_url: str = typer.Option(
-        ...,
-        "--origin-url",
-        help="Origin server URL the zone pulls from, e.g. https://origin.example.com",
-    ),
+    *,
+    name: Annotated[
+        str,
+        Parameter(
+            help="Pull zone name: lowercase letters, numbers and hyphens; becomes NAME.b-cdn.net"
+        ),
+    ],
+    origin_url: Annotated[
+        str,
+        Parameter(help="Origin server URL the zone pulls from, e.g. https://origin.example.com"),
+    ],
+    state: Injected,
 ) -> None:
     """Create a new pull zone."""
-    state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         result = client.create_pull_zone(Name=name, OriginUrl=origin_url)
         output_result(result, columns=_COLUMNS, json_mode=state.json_output)
 
 
-@pull_zone_app.command("delete")
+@pull_zone_app.command(name="delete")
 def delete_zone(
-    ctx: typer.Context,
-    id: int = typer.Argument(..., help="Pull zone ID"),
-    yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt"),
+    id: Annotated[int, Parameter(help="Pull zone ID")], /, *, yes: Yes = False, state: Injected
 ) -> None:
     """Delete a pull zone (prompts for confirmation)."""
-    _state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         zone = client.get_pull_zone(id)
         name = zone.get("Name", "")
         if not yes:
-            typer.confirm(f"Delete pull zone {id} ({name})?", abort=True)
+            confirm(f"Delete pull zone {id} ({name})?")
         client.delete_pull_zone(id)
-        typer.echo(f"Deleted pull zone {id} ({name}).")
+        echo(f"Deleted pull zone {id} ({name}).")
 
 
 @pull_zone_app.command(
-    "purge",
-    epilog=examples(
+    name="purge",
+    help_epilogue=examples(
         "bunnycdn pull-zone purge 12345",
         "bunnycdn pull-zone purge 12345 --tag product-images",
         "bunnycdn pull-zone purge 12345 --tag a --tag b",
     ),
 )
 def purge_zone(
-    ctx: typer.Context,
-    id: int = typer.Argument(..., help="Pull zone ID"),
-    tag: list[str] = typer.Option(
-        [], "--tag", help="Purge only files with this cache tag; repeat for several tags"
-    ),
+    id: Annotated[int, Parameter(help="Pull zone ID")],
+    /,
+    *,
+    tag: Annotated[
+        tuple[str, ...],
+        Parameter(
+            help="Purge only files with this cache tag; repeat for several tags", show_default=False
+        ),
+    ] = (),
+    state: Injected,
 ) -> None:
     """Purge cache for a pull zone: everything, or only files with a cache tag.
 
@@ -107,34 +113,32 @@ def purge_zone(
     (about 300 per minute). Tag purging is not supported on zones with
     Perma-Cache.
     """
-    _state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         if not tag:
             client.purge_pull_zone_cache(id)
-            typer.echo(f"Purged cache for pull zone {id}.")
+            echo(f"Purged cache for pull zone {id}.")
         for t in tag:
             client.purge_pull_zone_cache(id, CacheTag=t)
-            typer.echo(f"Purged cache tag {t!r} for pull zone {id}.")
+            echo(f"Purged cache tag {t!r} for pull zone {id}.")
 
 
 @pull_zone_app.command(
-    "update",
-    epilog=examples(
+    name="update",
+    help_epilogue=examples(
         "bunnycdn pull-zone update 12345 --set EnableLogging=true",
         "bunnycdn pull-zone update 12345 --set OriginUrl=https://o.example.com",
         "bunnycdn pull-zone update 12345 --set CacheControlMaxAgeOverride=86400",
     ),
 )
 def update_zone(
-    ctx: typer.Context,
-    id: int = typer.Argument(..., help="Pull zone ID"),
-    set_: list[str] = typer.Option([], "--set", help=SET_HELP),
+    id: Annotated[int, Parameter(help="Pull zone ID")], /, *, set_: Set = (), state: Injected
 ) -> None:
     """Update pull zone fields using --set KEY=VALUE.
 
     Only the fields you pass change; the output lists what differed.
     """
-    state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         updates = parse_set_pairs(set_)  # ValueError is caught by sdk_errors
         # D-12: fetch before state
@@ -148,7 +152,7 @@ def update_zone(
         # D-13, D-14: diff table with only changed rows in red italic
         changed_keys = [k for k in updates if str(before.get(k, "")) != str(after.get(k, ""))]
         if not changed_keys:
-            typer.echo("No fields changed.")
+            echo("No fields changed.")
             return
         table = Table("Field", "Before", "After")
         for k in changed_keys:
@@ -162,26 +166,25 @@ def update_zone(
 
 # --- edge rules ------------------------------------------------------------
 
-edge_rule_app = typer.Typer(no_args_is_help=True, help="Manage pull zone edge rules.")
-pull_zone_app.add_typer(edge_rule_app, name="edge-rule")
+edge_rule_app = App(name="edge-rule", help="Manage pull zone edge rules.")
+pull_zone_app.command(edge_rule_app)
 _EDGE_COLUMNS = ["Guid", "Description", "ActionType", "Enabled"]
 
 
-@edge_rule_app.command("list")
+@edge_rule_app.command(name="list")
 def list_edge_rules(
-    ctx: typer.Context,
-    pull_zone_id: int = typer.Argument(..., help="Pull zone ID"),
+    pull_zone_id: Annotated[int, Parameter(help="Pull zone ID")], /, *, state: Injected
 ) -> None:
     """List edge rules of a pull zone."""
-    state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         rules = client.get_pull_zone(pull_zone_id).get("EdgeRules") or []
         output_result(rules, columns=_EDGE_COLUMNS, json_mode=state.json_output)
 
 
 @edge_rule_app.command(
-    "set",
-    epilog=examples(
+    name="set",
+    help_epilogue=examples(
         "# add a rule: no Guid",
         "bunnycdn pull-zone edge-rule set 12345 --set Enabled=true \\",
         "  --set Description=Block-bots --set OrderIndex=0",
@@ -191,60 +194,68 @@ def list_edge_rules(
     ),
 )
 def set_edge_rule(
-    ctx: typer.Context,
-    pull_zone_id: int = typer.Argument(..., help="Pull zone ID"),
-    set_: list[str] = typer.Option([], "--set", help=SET_HELP),
+    pull_zone_id: Annotated[int, Parameter(help="Pull zone ID")],
+    /,
+    *,
+    set_: Set = (),
+    state: Injected,
 ) -> None:
     """Add an edge rule, or update one when --set Guid=... is given.
 
     Without Guid a new rule is added; with the Guid of an existing rule
     (shown by `edge-rule list`) that rule is updated.
     """
-    state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         fields = parse_set_pairs(set_)
         result = client.add_or_update_edge_rule(pull_zone_id, **fields)
         output_result(result, json_mode=state.json_output)
 
 
-@edge_rule_app.command("delete")
+@edge_rule_app.command(name="delete")
 def delete_edge_rule(
-    ctx: typer.Context,
-    pull_zone_id: int = typer.Argument(..., help="Pull zone ID"),
-    guid: str = typer.Argument(..., help="Edge rule GUID"),
-    yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt"),
+    pull_zone_id: Annotated[int, Parameter(help="Pull zone ID")],
+    guid: Annotated[str, Parameter(help="Edge rule GUID")],
+    /,
+    *,
+    yes: Yes = False,
+    state: Injected,
 ) -> None:
     """Delete an edge rule (prompts for confirmation)."""
-    _state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         if not yes:
-            typer.confirm(f"Delete edge rule {guid} from pull zone {pull_zone_id}?", abort=True)
+            confirm(f"Delete edge rule {guid} from pull zone {pull_zone_id}?")
         client.delete_edge_rule(pull_zone_id, guid)
-        typer.echo(f"Deleted edge rule {guid}.")
+        echo(f"Deleted edge rule {guid}.")
 
 
-def _toggle(ctx: typer.Context, pull_zone_id: int, guid: str, *, enabled: bool) -> None:
-    _state, client = api_client(ctx, core.CoreClient)
+def _toggle(state: Injected, pull_zone_id: int, guid: str, *, enabled: bool) -> None:
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         client.set_edge_rule_enabled(pull_zone_id, guid, enabled=enabled)
-        typer.echo(f"{'Enabled' if enabled else 'Disabled'} edge rule {guid}.")
+        echo(f"{'Enabled' if enabled else 'Disabled'} edge rule {guid}.")
 
 
-@edge_rule_app.command("enable")
+@edge_rule_app.command(name="enable")
 def enable_edge_rule(
-    ctx: typer.Context,
-    pull_zone_id: int = typer.Argument(..., help="Pull zone ID"),
-    guid: str = typer.Argument(..., help="Edge rule GUID"),
+    pull_zone_id: Annotated[int, Parameter(help="Pull zone ID")],
+    guid: Annotated[str, Parameter(help="Edge rule GUID")],
+    /,
+    *,
+    state: Injected,
 ) -> None:
     """Enable an edge rule."""
-    _toggle(ctx, pull_zone_id, guid, enabled=True)
+    _toggle(state, pull_zone_id, guid, enabled=True)
 
 
-@edge_rule_app.command("disable")
+@edge_rule_app.command(name="disable")
 def disable_edge_rule(
-    ctx: typer.Context,
-    pull_zone_id: int = typer.Argument(..., help="Pull zone ID"),
-    guid: str = typer.Argument(..., help="Edge rule GUID"),
+    pull_zone_id: Annotated[int, Parameter(help="Pull zone ID")],
+    guid: Annotated[str, Parameter(help="Edge rule GUID")],
+    /,
+    *,
+    state: Injected,
 ) -> None:
     """Disable an edge rule."""
-    _toggle(ctx, pull_zone_id, guid, enabled=False)
+    _toggle(state, pull_zone_id, guid, enabled=False)

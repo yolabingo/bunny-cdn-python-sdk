@@ -3,25 +3,29 @@
 from __future__ import annotations
 
 import ipaddress
+from typing import Annotated
 
-import typer
+from cyclopts import App, Parameter, validators
 from rich.table import Table
 from rich.text import Text
 
 from bunny_cdn_sdk import core
-from bunny_cdn_sdk.cli._options import SET_HELP, examples
+from bunny_cdn_sdk.cli._options import Set, UsageError, Yes, examples
 from bunny_cdn_sdk.cli._output import (
+    Injected,
     api_client,
+    confirm,
     console,
+    echo,
     output_result,
     parse_set_pairs,
     sdk_errors,
 )
 from bunny_cdn_sdk.models.core import AddDnsRecordModel
 
-dns_zone_app = typer.Typer(no_args_is_help=True, help="Manage Bunny CDN DNS zones.")
-record_app = typer.Typer(no_args_is_help=True, help="Manage DNS records within a zone.")
-dns_zone_app.add_typer(record_app, name="record")
+dns_zone_app = App(name="dns-zone", help="Manage Bunny CDN DNS zones.")
+record_app = App(name="record", help="Manage DNS records within a zone.")
+dns_zone_app.command(record_app)
 
 _ZONE_COLUMNS = ["Domain", "RecordsCount", "Id"]
 _RECORD_COLUMNS = ["Name", "Type", "Value", "Id"]
@@ -41,7 +45,7 @@ def _record_type(name: str, hint: str = "--type") -> int:
     upper: list[str] = [t.upper() for t in _RECORD_TYPES]
     if name.upper() not in upper:
         msg = f"unknown record type {name!r}; one of: {', '.join(_RECORD_TYPES)}"
-        raise typer.BadParameter(msg, param_hint=hint)
+        raise UsageError(msg, hint)
     return upper.index(name.upper())
 
 
@@ -57,7 +61,7 @@ def _record_value(record_type: int, value: str, hint: str = "--value") -> str:
     if ip is None or ip.version != version:
         kind = _RECORD_TYPES[record_type]
         msg = f"{kind} record value must be an IPv{version} address, got {value!r}"
-        raise typer.BadParameter(msg, param_hint=hint)
+        raise UsageError(msg, hint)
     return str(ip)
 
 
@@ -76,70 +80,66 @@ def _check_srv_fields(record_type: int, **given: int | None) -> None:
         hint = f"--{key.lower()}"
         if key in needed and val is None:
             msg = f"{kind} records need {hint}"
-            raise typer.BadParameter(msg, param_hint=hint)
+            raise UsageError(msg, hint)
         if key not in needed and val is not None:
             msg = f"{hint} does not apply to {kind} records (only MX and SRV; weight/port SRV only)"
-            raise typer.BadParameter(msg, param_hint=hint)
+            raise UsageError(msg, hint)
 
 
-@dns_zone_app.command("list")
-def list_zones(ctx: typer.Context) -> None:
+@dns_zone_app.command(name="list")
+def list_zones(*, state: Injected) -> None:
     """List all DNS zones."""
-    state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         zones = sorted(client.iter_dns_zones(), key=lambda z: z.get("Domain") or "")
         output_result(zones, columns=_ZONE_COLUMNS, json_mode=state.json_output)
 
 
-@dns_zone_app.command("get")
-def get_zone(
-    ctx: typer.Context,
-    id: int = typer.Argument(..., help="DNS zone ID"),
-) -> None:
+@dns_zone_app.command(name="get")
+def get_zone(id: Annotated[int, Parameter(help="DNS zone ID")], /, *, state: Injected) -> None:
     """Get a DNS zone by ID."""
-    state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         zone = client.get_dns_zone(id)
         output_result(zone, columns=_ZONE_COLUMNS, json_mode=state.json_output)
 
 
 @dns_zone_app.command(
-    "create",
-    epilog=examples("bunnycdn dns-zone create --domain example.com"),
+    name="create",
+    help_epilogue=examples("bunnycdn dns-zone create --domain example.com"),
 )
 def create_zone(
-    ctx: typer.Context,
-    domain: str = typer.Option(
-        ..., "--domain", help="Domain to host, e.g. example.com (a registered domain, no https://)"
-    ),
+    *,
+    domain: Annotated[
+        str, Parameter(help="Domain to host, e.g. example.com (a registered domain, no https://)")
+    ],
+    state: Injected,
 ) -> None:
     """Create a new DNS zone."""
-    state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         result = client.create_dns_zone(Domain=domain)
         output_result(result, columns=_ZONE_COLUMNS, json_mode=state.json_output)
 
 
-@dns_zone_app.command("delete")
+@dns_zone_app.command(name="delete")
 def delete_zone(
-    ctx: typer.Context,
-    id: int = typer.Argument(..., help="DNS zone ID"),
-    yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt"),
+    id: Annotated[int, Parameter(help="DNS zone ID")], /, *, yes: Yes = False, state: Injected
 ) -> None:
     """Delete a DNS zone (prompts for confirmation)."""
-    _state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         zone = client.get_dns_zone(id)
         domain = zone.get("Domain", "")
         if not yes:
-            typer.confirm(f"Delete DNS zone {id} ({domain})?", abort=True)
+            confirm(f"Delete DNS zone {id} ({domain})?")
         client.delete_dns_zone(id)
-        typer.echo(f"Deleted DNS zone {id} ({domain}).")
+        echo(f"Deleted DNS zone {id} ({domain}).")
 
 
 @record_app.command(
-    "add",
-    epilog=examples(
+    name="add",
+    help_epilogue=examples(
         "bunnycdn dns-zone record add 42 --type A --name www \\",
         "  --value 203.0.113.10",
         "bunnycdn dns-zone record add 42 --type AAAA --name www \\",
@@ -153,39 +153,52 @@ def delete_zone(
     ),
 )
 def add_record(
-    ctx: typer.Context,
-    zone_id: int = typer.Argument(..., help="DNS zone ID"),
-    type_: str = typer.Option(
-        ..., "--type", help=f"Record type, case-insensitive: {', '.join(_RECORD_TYPES)}"
-    ),
-    name: str = typer.Option(
-        ..., "--name", help="Record name relative to the zone: www, mail, or @ for the zone root"
-    ),
-    value: str = typer.Option(
-        ...,
-        "--value",
-        help=(
-            "Record value: an IPv4 address for A, IPv6 for AAAA (both checked); "
-            "a hostname for CNAME/MX; text for TXT"
+    zone_id: Annotated[int, Parameter(help="DNS zone ID")],
+    /,
+    *,
+    type_: Annotated[
+        str, Parameter(help=f"Record type, case-insensitive: {', '.join(_RECORD_TYPES)}")
+    ],
+    name: Annotated[
+        str, Parameter(help="Record name relative to the zone: www, mail, or @ for the zone root")
+    ],
+    value: Annotated[
+        str,
+        Parameter(
+            help=(
+                "Record value: an IPv4 address for A, IPv6 for AAAA (both checked); "
+                "a hostname for CNAME/MX; text for TXT"
+            )
         ),
-    ),
-    ttl: int = typer.Option(300, "--ttl", help="TTL in seconds"),
-    priority: int | None = typer.Option(
-        None, "--priority", min=0, help="Priority; required for MX and SRV, rejected otherwise"
-    ),
-    weight: int | None = typer.Option(
-        None, "--weight", min=0, help="Weight; required for SRV, rejected otherwise"
-    ),
-    port: int | None = typer.Option(
-        None, "--port", min=0, help="Port; required for SRV, rejected otherwise"
-    ),
+    ],
+    ttl: Annotated[int, Parameter(help="TTL in seconds")] = 300,
+    priority: Annotated[
+        int | None,
+        Parameter(
+            help="Priority; required for MX and SRV, rejected otherwise",
+            validator=validators.Number(gte=0),
+        ),
+    ] = None,
+    weight: Annotated[
+        int | None,
+        Parameter(
+            help="Weight; required for SRV, rejected otherwise", validator=validators.Number(gte=0)
+        ),
+    ] = None,
+    port: Annotated[
+        int | None,
+        Parameter(
+            help="Port; required for SRV, rejected otherwise", validator=validators.Number(gte=0)
+        ),
+    ] = None,
+    state: Injected,
 ) -> None:
     """Add a DNS record to a zone.
 
     A and AAAA values must be valid IPv4 and IPv6 addresses. MX records
     need --priority; SRV records need --priority, --weight and --port.
     """
-    state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         record_type = _record_type(type_)
         value = _record_value(record_type, value)
@@ -202,22 +215,21 @@ def add_record(
 
 
 @record_app.command(
-    "list",
-    epilog=examples(
+    name="list",
+    help_epilogue=examples(
         "bunnycdn dns-zone record list 42",
         "bunnycdn --output-format json dns-zone record list 42",
     ),
 )
 def list_records(
-    ctx: typer.Context,
-    zone_id: int = typer.Argument(..., help="DNS zone ID"),
+    zone_id: Annotated[int, Parameter(help="DNS zone ID")], /, *, state: Injected
 ) -> None:
     """List a zone's DNS records, sorted by type then name.
 
     Use the Id column with `record update` and `record delete`. The name
     @ is the zone root.
     """
-    state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         records = client.get_dns_zone(zone_id).get("Records") or []
         if state.json_output:
@@ -236,8 +248,8 @@ def list_records(
 
 
 @record_app.command(
-    "update",
-    epilog=examples(
+    name="update",
+    help_epilogue=examples(
         "bunnycdn dns-zone record update 42 7 --set Value=203.0.113.20",
         "bunnycdn dns-zone record update 42 7 --set Ttl=3600 --set Disabled=true",
         "bunnycdn dns-zone record update 42 7 --set Priority=10",
@@ -246,17 +258,19 @@ def list_records(
     ),
 )
 def update_record(
-    ctx: typer.Context,
-    zone_id: int = typer.Argument(..., help="DNS zone ID"),
-    record_id: int = typer.Argument(..., help="DNS record ID (the Id column of `record list`)"),
-    set_: list[str] = typer.Option([], "--set", help=SET_HELP),
+    zone_id: Annotated[int, Parameter(help="DNS zone ID")],
+    record_id: Annotated[int, Parameter(help="DNS record ID (the Id column of `record list`)")],
+    /,
+    *,
+    set_: Set = (),
+    state: Injected,
 ) -> None:
     """Update a DNS record using --set KEY=VALUE.
 
     Type accepts a name (A, MX, ...) or its number. A new Value for an A
     or AAAA record is checked to be an IPv4 or IPv6 address.
     """
-    state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         updates = parse_set_pairs(set_)  # ValueError is caught by sdk_errors
         # D-12: fetch zone to get the record's before state
@@ -283,7 +297,7 @@ def update_record(
             k for k in updates if str(before_record.get(k, "")) != str(after.get(k, ""))
         ]
         if not changed_keys:
-            typer.echo("No fields changed.")
+            echo("No fields changed.")
             return
         table = Table("Field", "Before", "After")
         for k in changed_keys:
@@ -295,17 +309,19 @@ def update_record(
         console.print(table)
 
 
-@record_app.command("delete")
+@record_app.command(name="delete")
 def delete_record(
-    ctx: typer.Context,
-    zone_id: int = typer.Argument(..., help="DNS zone ID"),
-    record_id: int = typer.Argument(..., help="DNS record ID (the Id column of `record list`)"),
-    yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt"),
+    zone_id: Annotated[int, Parameter(help="DNS zone ID")],
+    record_id: Annotated[int, Parameter(help="DNS record ID (the Id column of `record list`)")],
+    /,
+    *,
+    yes: Yes = False,
+    state: Injected,
 ) -> None:
     """Delete a DNS record (prompts for confirmation)."""
-    _state, client = api_client(ctx, core.CoreClient)
+    client = api_client(state, core.CoreClient)
     with sdk_errors():
         if not yes:
-            typer.confirm(f"Delete DNS record {record_id} in zone {zone_id}?", abort=True)
+            confirm(f"Delete DNS record {record_id} in zone {zone_id}?")
         client.delete_dns_record(zone_id, record_id)
-        typer.echo(f"Deleted DNS record {record_id} in zone {zone_id}.")
+        echo(f"Deleted DNS record {record_id} in zone {zone_id}.")

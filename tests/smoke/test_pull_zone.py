@@ -10,10 +10,10 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 import pytest
-from typer.testing import CliRunner
 
 from bunny_cdn_sdk._exceptions import BunnyNotFoundError
 from bunny_cdn_sdk.cli import app
+from tests.cli_runner import CliRunner
 
 from .conftest import DOMAIN_VAR, ORIGIN
 

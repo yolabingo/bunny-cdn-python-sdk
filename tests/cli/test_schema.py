@@ -28,7 +28,7 @@ def test_schema_shape(runner) -> None:
     order = next(
         p for p in commands["bunnycdn partner customer audit"]["params"] if p["name"] == "--order"
     )
-    assert order["choices"] == ["Ascending", "Descending"]
+    assert order["choices"] == ["ascending", "descending"]  # cyclopts lists the accepted spellings
 
 
 def test_every_schema_command_has_working_help(runner) -> None:
@@ -43,4 +43,4 @@ def test_every_schema_command_has_working_help(runner) -> None:
 def test_help_footer_everywhere(runner, args) -> None:
     result = runner.invoke(app, [*args, "--help"])
     assert "bunnycdn schema" in result.output
-    assert "TYPER_USE_RICH=0" in result.output
+    assert "BUNNY_PLAIN_HELP=1" in result.output
