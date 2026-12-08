@@ -467,11 +467,11 @@ The agent skill [`.github/skills/bunnycdn-cli`](.github/skills/bunnycdn-cli/SKIL
 ```bash
 gh skill install yolabingo/bunny-cdn-python-sdk .github/skills/bunnycdn-cli                       # GitHub Copilot (default agent)
 gh skill install yolabingo/bunny-cdn-python-sdk .github/skills/bunnycdn-cli --agent claude-code   # or codex, cursor, gemini-cli, ...
-gh skill install yolabingo/bunny-cdn-python-sdk .github/skills/bunnycdn-cli@vX.Y.Z --scope user   # pin a release; install for your user
+gh skill install yolabingo/bunny-cdn-python-sdk .github/skills/bunnycdn-cli@vX.Y.Z --scope user   # pin a release tag; install for your user
 gh skill update                                                                                    # later: pull newer versions
 ```
 
-Without a version, `gh` installs the skill from the latest tagged release, so it matches the newest CLI on PyPI. Or copy the `bunnycdn-cli` folder into the project's skills folder (`.github/skills/`, `.claude/skills/` or `.agents/skills/`). [`llms.txt`](llms.txt) gives agents an index of the docs.
+Without a version, `gh` would use the latest GitHub Release. This repo publishes git tags but no GitHub Releases, so `gh` installs from `main`, which may be ahead of PyPI. To match your installed CLI, pin its tag: `@v` plus the version `bunnycdn --version` prints. Releases after v2.9.0 include the skill. Or copy the `bunnycdn-cli` folder into the project's skills folder (`.github/skills/`, `.claude/skills/` or `.agents/skills/`). [`llms.txt`](llms.txt) gives agents an index of the docs.
 
 ### Scripts and other machine use
 
