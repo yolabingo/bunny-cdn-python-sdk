@@ -118,7 +118,8 @@ version-major = { cmd = "uv version --bump major", help = "Bump major version (X
 
 # --- release ---
 # Run 'uv run poe version-patch' (or minor/major) first, then 'uv run poe release'.
-# After the PR is merged: 'uv run poe release-tag' (the tag publishes to PyPI).
+# Merging the PR publishes: CI tags v<version> on main, and the tag publishes to PyPI.
+# 'release-tag' is the manual fallback if CI's tag job didn't run.
 release.help  = "test-all → commit version bump → push branch → open GitHub PR (no tag)"
 release.shell = """
   set -e
@@ -141,16 +142,16 @@ $(git log main..HEAD --format='- %s' | head -20)
 
 ## Test plan
 - [ ] CI passes (lint + type + pytest)
-- [ ] After merge: 'uv run poe release-tag' tags v$version and publishes to PyPI
+- [ ] Merging publishes: CI tags v$version on main, which releases it to PyPI
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)")
   echo ""
   echo "✓ Release PR opened for v$version"
   echo "  PR: $pr_url"
-  echo "  Next: after the PR is merged, run 'uv run poe release-tag'"
+  echo "  Merging it publishes v$version to PyPI (CI tags main)"
   open "$pr_url"
 """
-release-tag.help  = "After the release PR is merged: tag v<version> on main and push it (publishes to PyPI)"
+release-tag.help  = "Manual fallback: tag v<version> on main and push it (publishes to PyPI); CI normally does this"
 release-tag.shell = """
   set -e
   version=$(uv version --short)
