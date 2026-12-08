@@ -17,7 +17,7 @@ Things to know before writing code with it:
 
 ## Docs
 
-- [bunnycdn CLI agent skill](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/.github/skills/bunnycdn-cli/SKILL.md): how an agent should use the CLI (Agent Skills `SKILL.md`): command discovery with `bunnycdn schema`, credentials, JSON output and errors, safe deletes
+- [bunnycdn CLI agent skill](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/.github/skills/bunnycdn-cli/SKILL.md): how an agent should use the CLI (Agent Skills `SKILL.md`): command discovery with `bunnycdn schema`, credentials, JSON output and errors, safe deletes; install with `gh skill install yolabingo/bunny-cdn-python-sdk .github/skills/bunnycdn-cli --agent <agent>`
 - [README](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/README.md): install, scope, quick start, every client's methods, retry, exceptions and the CLI
 - [CLI reference](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/docs/CLI.md): every `bunnycdn` command and option, generated from the code
 - [Logging](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/docs/LOGGING.md): every debug log event and its fields, redaction, JSON and structlog setups, catching spec drift in tests
