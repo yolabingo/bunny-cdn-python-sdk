@@ -103,7 +103,7 @@ What happens next:
 
 Check it worked: `gh run list --workflow publish.yml -L 1`, then https://pypi.org/project/bunny-cdn-sdk/.
 
-Any PR that changes the version releases when it merges, so don't enable auto-merge on one unless you mean to publish.
+Any PR that changes the version releases when it merges, and code PRs carry a version bump and are auto-merged by default, so a green code PR is a release. To hold one, leave auto-merge off (`gh pr merge --disable-auto`).
 Run `release` on a release branch, not `main`: the prek hook blocks commits to `main`. Only the repo owner and the app can create `v*` tags.
 `release` refuses if `pyproject.toml` is unchanged, and it does not tag.
 

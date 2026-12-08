@@ -24,9 +24,9 @@ A thin, typed Python SDK wrapping the Bunny CDN REST APIs using `httpx2`. Provid
 - **Before finishing a change**: run `uv run poe test-all` (lint + prek hooks + ty + generated-model check + pytest at ≥80% coverage; the prek jactionlint hook needs `mise install`). CI runs `test-ci`, the same checks with lint that fails instead of fixing.
 - **Live smoke tests**: `uv run poe test-smoke` runs `tests/smoke/` against the real API with `BUNNYCDN_API_PYTEST`. Every other run leaves them out (`-m "not smoke"`). They create and delete a `pytest-smoke-*` pull zone, so run them only when the user asks.
 - **Dependency audit**: `uv run poe test-audit` (`uv audit`, which is experimental in uv) runs locally and as a prek hook when `uv.lock` or `pyproject.toml` change. CI skips the hook and runs the audit as a non-blocking step, so a newly published vulnerability never fails CI.
-- **Merging**: once a PR is open and pushed, `gh pr merge --auto --squash` merges it when the required checks pass; no human merge is needed.
+- **Merging**: after opening and pushing a PR, enable auto-merge by default (`gh pr merge --auto --squash`), including PRs that change code and bump the version. GitHub merges it when the required checks pass; no human merge is needed. Skip it only when the user asks to hold the PR or review it first.
 - **Version bump**: a PR that changes shipped Python code (`src/bunny_cdn_sdk/`) bumps the version once, in its own `chore: release vX.Y.Z` commit: `uv run poe version-patch` for fixes, `version-minor` for new features (commands, methods, options), `version-major` for breaking changes to the SDK API or CLI. Bump from the version on `origin/main`, and skip it when the PR touches only tests, docs, `tools/` or CI. With the bump, merging the PR is a release.
-- **Release**: `poe release` opens the release PR. Merging any PR that changes the version publishes it: CI tags `v<version>` on `main`, and the tag publishes to PyPI (`poe release-tag` is the manual fallback). Don't run either, or enable auto-merge on a PR that changes the version, unless asked.
+- **Release**: `poe release` opens the release PR. Merging any PR that changes the version publishes it: CI tags `v<version>` on `main`, and the tag publishes to PyPI (`poe release-tag` is the manual fallback). Don't run either unless asked.
 
 ### Bunny API specs ([docs/apis/](docs/apis/))
 
