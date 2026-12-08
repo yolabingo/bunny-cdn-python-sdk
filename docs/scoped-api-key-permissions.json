@@ -1,0 +1,224 @@
+{
+  "Billing": {
+    "DisplayName": "Billing",
+    "Description": "Your account balance, billing history and invoices",
+    "Permissions": {
+      "Billing.Read": {
+        "WildcardOnly": true
+      }
+    }
+  },
+  "AuditLog": {
+    "DisplayName": "Audit Log",
+    "Description": "Your account activity history, including who changed what and when",
+    "Permissions": {
+      "AuditLog.Read": {
+        "WildcardOnly": true
+      }
+    }
+  },
+  "DnsZone": {
+    "DisplayName": "DNS Zones",
+    "Description": "DNS records for your domains, plus DNSSEC settings and query statistics",
+    "Permissions": {
+      "DnsZone.Update": {
+        "WildcardOnly": false
+      },
+      "DnsZone.Read": {
+        "WildcardOnly": false
+      },
+      "DnsZone.Delete": {
+        "WildcardOnly": false
+      },
+      "DnsZone.Statistics": {
+        "WildcardOnly": false
+      },
+      "DnsZone.Logs": {
+        "WildcardOnly": false
+      },
+      "DnsZone.Create": {
+        "WildcardOnly": true
+      }
+    }
+  },
+  "PullZone": {
+    "DisplayName": "CDN Pull Zones",
+    "Description": "CDN settings, hostnames and edge rules, plus the ability to purge cached content and create pull zones",
+    "Permissions": {
+      "PullZone.Update": {
+        "WildcardOnly": false
+      },
+      "PullZone.Read": {
+        "WildcardOnly": false
+      },
+      "PullZone.Purge": {
+        "WildcardOnly": false
+      },
+      "PullZone.Delete": {
+        "WildcardOnly": false
+      },
+      "PullZone.Statistics": {
+        "WildcardOnly": false
+      },
+      "PullZone.Logs": {
+        "WildcardOnly": false
+      },
+      "PullZone.Create": {
+        "WildcardOnly": true
+      }
+    }
+  },
+  "StorageZone": {
+    "DisplayName": "Storage Zones",
+    "Description": "Storage settings, replication regions and access passwords",
+    "Permissions": {
+      "StorageZone.Update": {
+        "WildcardOnly": false
+      },
+      "StorageZone.Read": {
+        "WildcardOnly": false
+      },
+      "StorageZone.Delete": {
+        "WildcardOnly": false
+      },
+      "StorageZone.Statistics": {
+        "WildcardOnly": false
+      },
+      "StorageZone.Create": {
+        "WildcardOnly": true
+      }
+    }
+  },
+  "LoadBalancer": {
+    "DisplayName": "Load Balancers",
+    "Description": "Origin groups, origins and the rules that split traffic between them",
+    "Permissions": {
+      "LoadBalancer.Update": {
+        "WildcardOnly": false
+      },
+      "LoadBalancer.Read": {
+        "WildcardOnly": false
+      },
+      "LoadBalancer.Delete": {
+        "WildcardOnly": false
+      },
+      "LoadBalancer.Statistics": {
+        "WildcardOnly": false
+      },
+      "LoadBalancer.Create": {
+        "WildcardOnly": true
+      }
+    }
+  },
+  "Shield": {
+    "DisplayName": "Shield Zones",
+    "Description": "WAF, rate limits, access lists, bot detection and DDoS protection for your pull zones",
+    "Permissions": {
+      "Shield.Update": {
+        "WildcardOnly": false
+      },
+      "Shield.Read": {
+        "WildcardOnly": false
+      },
+      "Shield.Delete": {
+        "WildcardOnly": false
+      },
+      "Shield.Statistics": {
+        "WildcardOnly": false
+      },
+      "Shield.Logs": {
+        "WildcardOnly": false
+      }
+    }
+  },
+  "EdgeScript": {
+    "DisplayName": "Edge Scripts",
+    "Description": "Your scripts with their code, releases, variables and secrets",
+    "Permissions": {
+      "EdgeScript.Update": {
+        "WildcardOnly": false
+      },
+      "EdgeScript.Read": {
+        "WildcardOnly": false
+      },
+      "EdgeScript.Delete": {
+        "WildcardOnly": false
+      },
+      "EdgeScript.Statistics": {
+        "WildcardOnly": false
+      },
+      "EdgeScript.Logs": {
+        "WildcardOnly": false
+      },
+      "EdgeScript.Create": {
+        "WildcardOnly": true
+      }
+    }
+  },
+  "VideoLibrary": {
+    "DisplayName": "Video Libraries",
+    "Description": "Library settings, plus the collections, videos and live streams in your libraries",
+    "Permissions": {
+      "VideoLibrary.Update": {
+        "WildcardOnly": false
+      },
+      "VideoLibrary.Read": {
+        "WildcardOnly": false
+      },
+      "VideoLibrary.Delete": {
+        "WildcardOnly": false
+      },
+      "VideoLibrary.Statistics": {
+        "WildcardOnly": false
+      },
+      "VideoLibrary.Create": {
+        "WildcardOnly": false
+      }
+    }
+  },
+  "MagicContainers": {
+    "DisplayName": "Magic Containers Apps",
+    "Description": "Your container apps, including their deployments and settings",
+    "Permissions": {
+      "MagicContainers.Update": {
+        "WildcardOnly": false
+      },
+      "MagicContainers.Read": {
+        "WildcardOnly": false
+      },
+      "MagicContainers.Delete": {
+        "WildcardOnly": false
+      },
+      "MagicContainers.Statistics": {
+        "WildcardOnly": false
+      },
+      "MagicContainers.Logs": {
+        "WildcardOnly": false
+      },
+      "MagicContainers.Create": {
+        "WildcardOnly": true
+      }
+    }
+  },
+  "Database": {
+    "DisplayName": "Databases",
+    "Description": "Your databases, including their regions, replicas and access tokens",
+    "Permissions": {
+      "Database.Update": {
+        "WildcardOnly": false
+      },
+      "Database.Read": {
+        "WildcardOnly": false
+      },
+      "Database.Delete": {
+        "WildcardOnly": false
+      },
+      "Database.Statistics": {
+        "WildcardOnly": false
+      },
+      "Database.Create": {
+        "WildcardOnly": true
+      }
+    }
+  }
+}
