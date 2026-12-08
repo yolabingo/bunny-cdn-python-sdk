@@ -39,7 +39,7 @@ These take precedence over generic upstream advice where they conflict.
 - **Every task needs `help`.** Keep it to one line, aligned with its neighbours.
 - **Keep docs/BUILD.md in sync.** Its "Available poe Tasks" section lists every task with a one-line comment, in the same groups. Add, rename or remove entries in the same change, or the docs drift (this has needed a fix-up commit before).
 - **Scripts go in `tools/`.** Maintainer scripts (such as `tools/fetch_api_specs.py`) run as `cmd = "python tools/<script>.py"`. Ruff ignores for print and similar live under `"tools/**"` in `[tool.ruff.lint.per-file-ignores]`.
-- **Leave the release tasks alone.** `release` pushes the branch and opens the release PR; `release-tag` pushes the tag that triggers a PyPI publish. Don't change or run them unless the user explicitly asks.
+- **Leave the release tasks alone.** `release` pushes the branch and opens the release PR; `release-tag` is the manual fallback that pushes the tag (CI's `release-tag` job normally tags `main` when the version changes), and the tag publishes to PyPI. Don't change or run them unless the user explicitly asks.
 - **Docs drift is tested.** `tests/test_build_docs.py` fails if a task is missing from docs/BUILD.md as `uv run poe <name>`, or if the docs name a task that does not exist.
 - **Dependencies:** add with `uv add --dev …`, never by editing `[dependency-groups]` by hand. After any dependency or `uv.lock` change, run `uv run poe test-audit` (`uv audit`), which is also a prek hook. If it reports a vulnerability, upgrade the package (`uv lock --upgrade-package <pkg>`). Ignore a finding with `--ignore <ID>` in the task and the hook only when the user agrees, and record why.
 
