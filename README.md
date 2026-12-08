@@ -85,7 +85,11 @@ Debug logging also covers failed requests (`request_failed`: method, URL, status
 
 See [docs/LOGGING.md](docs/LOGGING.md) for every event and its fields, JSON and structlog setups, logging only failures, and catching spec drift in tests.
 
-**For AI coding agents:** this repo includes a Claude skill, [`.claude/skills/bunny-cdn-sdk-logging`](.claude/skills/bunny-cdn-sdk-logging/SKILL.md), that teaches an agent to debug failing Bunny calls with these logs. To use it in your own project, copy that folder into your project's `.claude/skills/`.
+**For AI coding agents:** this repo includes a Claude skill, [`.claude/skills/bunny-cdn-sdk-logging`](.claude/skills/bunny-cdn-sdk-logging/SKILL.md), that teaches an agent to debug failing Bunny calls with these logs. To use it in your own project, install it with the [GitHub CLI](https://cli.github.com/manual/gh_skill_install) (`gh` 2.90+, `gh skill` is in preview), or copy the folder into your project's `.claude/skills/`:
+
+```bash
+gh skill install yolabingo/bunny-cdn-python-sdk .claude/skills/bunny-cdn-sdk-logging --agent claude-code
+```
 
 ## CoreClient
 
@@ -458,7 +462,16 @@ bunnycdn --output-format json-file pull-zone list  # JSON in a new temp file; pr
 
 For agents, the CLI works like an MCP server called through the shell: `bunnycdn schema` lists every command and its parameters as JSON, `--output-format json` returns JSON, and errors come back as one JSON line on stderr with a `retryable` flag.
 
-The agent skill [`.github/skills/bunnycdn-cli`](.github/skills/bunnycdn-cli/SKILL.md), in the open [Agent Skills](https://agentskills.io/specification) `SKILL.md` format, teaches an agent to use the CLI: command discovery, credentials, JSON output and errors, and running destructive commands safely. GitHub Copilot and VS Code read it from `.github/skills/`, and Claude Code through the `.claude/skills/bunnycdn-cli` symlink. To use it in another project, copy the `bunnycdn-cli` folder into that project's skills folder (`.github/skills/`, `.claude/skills/` or `.agents/skills/`). [`llms.txt`](llms.txt) gives agents an index of the docs.
+The agent skill [`.github/skills/bunnycdn-cli`](.github/skills/bunnycdn-cli/SKILL.md), in the open [Agent Skills](https://agentskills.io/specification) `SKILL.md` format, teaches an agent to use the CLI: command discovery, credentials, JSON output and errors, and running destructive commands safely. GitHub Copilot and VS Code read it from `.github/skills/`, and Claude Code through the `.claude/skills/bunnycdn-cli` symlink. To use it in another project, install it with the [GitHub CLI](https://cli.github.com/manual/gh_skill_install) (`gh` 2.90+; `gh skill` is in preview):
+
+```bash
+gh skill install yolabingo/bunny-cdn-python-sdk .github/skills/bunnycdn-cli                       # GitHub Copilot (default agent)
+gh skill install yolabingo/bunny-cdn-python-sdk .github/skills/bunnycdn-cli --agent claude-code   # or codex, cursor, gemini-cli, ...
+gh skill install yolabingo/bunny-cdn-python-sdk .github/skills/bunnycdn-cli@vX.Y.Z --scope user   # pin a release; install for your user
+gh skill update                                                                                    # later: pull newer versions
+```
+
+Without a version, `gh` installs the skill from the latest tagged release, so it matches the newest CLI on PyPI. Or copy the `bunnycdn-cli` folder into the project's skills folder (`.github/skills/`, `.claude/skills/` or `.agents/skills/`). [`llms.txt`](llms.txt) gives agents an index of the docs.
 
 ### Scripts and other machine use
 
