@@ -46,8 +46,9 @@ Resource = Annotated[
     tuple[str, ...] | None,
     Parameter(
         name="--resource",
-        help="TYPE=ID[,ID...] or TYPE=* for all of that type (repeatable). Each permission "
-        "needs its resource type listed here; TYPE= (empty) denies the type",
+        help="TYPE=ID[,ID...] or TYPE=* for all of that type (repeatable). TYPE is the "
+        "permission's prefix (PullZone for PullZone.Read); each permission needs its type "
+        "listed here. TYPE= (empty) denies the type",
         show_default=False,
     ),
 ]
@@ -120,6 +121,19 @@ def _fields(
     return fields
 
 
+def _warn_unscoped(permissions: tuple[str, ...], resources: dict[str, list[str]]) -> None:
+    """Warn about permissions whose resource type has no --resource: Bunny won't apply them."""
+    types = {kind.lower() for kind, ids in resources.items() if ids}
+    for perm in permissions:
+        kind = perm.partition(".")[0]
+        if kind.lower() not in types:
+            echo(
+                f"Warning: {perm} has no --resource {kind}=ID or {kind}=*, "
+                "so the key won't be able to use it.",
+                err=True,
+            )
+
+
 def _show_new_key(result: Any, json_mode: bool) -> None:
     output_result(result, columns=["Id", "Key"], json_mode=json_mode)
     if not json_mode:
@@ -172,8 +186,8 @@ def list_permissions(*, state: Injected) -> None:
     help_epilogue=examples(
         "bunnycdn api-key permissions                     # what you can grant",
         "bunnycdn api-key create --name ci-purge -p PullZone.Read -p PullZone.Purge \\\n"
-        "      --resource pullzone=123456 --ip 203.0.113.0/24 --expires 90d",
-        "bunnycdn api-key create --name stats -p PullZone.Statistics --resource 'pullzone=*'",
+        "      --resource PullZone=123456 --ip 203.0.113.0/24 --expires 90d",
+        "bunnycdn api-key create --name stats -p PullZone.Statistics --resource 'PullZone=*'",
         "bunnycdn --output-format json api-key create --name admin-2 --global-allow",
     ),
 )
@@ -202,6 +216,7 @@ def create_api_key(
         fields = _fields(description, permission, resource, ip, expires)
         if global_allow:
             fields["GlobalAllow"] = True
+        _warn_unscoped(permission or (), fields.get("Resources", {}))
         client = api_client(state, core.CoreClient)
         _show_new_key(client.create_scoped_api_key(Name=name, **fields), state.json_output)
 
@@ -210,7 +225,7 @@ def create_api_key(
     name="copy",
     help_epilogue=examples(
         "bunnycdn api-key copy KEY_ID --name ci-purge-2 --expires 180d",
-        "bunnycdn api-key copy KEY_ID --name ci-purge-3 --resource pullzone=123456,789",
+        "bunnycdn api-key copy KEY_ID --name ci-purge-3 --resource PullZone=123456,789",
         "bunnycdn api-key copy KEY_ID --name ci-purge-4 --any-ip",
     ),
 )

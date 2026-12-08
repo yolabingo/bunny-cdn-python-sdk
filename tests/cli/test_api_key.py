@@ -15,12 +15,12 @@ KEY = {
     "Expiry": None,
     "GlobalAllow": False,
     "Permissions": ["PullZone.Read"],
-    "Resources": {"pullzone": ["*"]},
+    "Resources": {"PullZone": ["*"]},
     "ValidIps": [],
 }
 NEW = {"Id": "new1", "Key": "bnyscpd_secret"}
 PERMS = {
-    "pullzone": {
+    "PullZone": {
         "DisplayName": "CDN",
         "Permissions": {
             "PullZone.Read": {"WildcardOnly": False},
@@ -58,7 +58,7 @@ def test_permissions_flattened_and_json(runner) -> None:
     result, _ = _run(runner, "api-key", "permissions", get_scoped_api_key_permissions=PERMS)
     assert result.exit_code == 0
     assert "PullZone.Create" in result.output
-    assert "pullzone" in result.output
+    assert "PullZone" in result.output
     result, _ = _run(
         runner,
         "--output-format",
@@ -82,11 +82,11 @@ def test_create_sends_fields(runner, frozen_now) -> None:
         "-p",
         "PullZone.Purge",
         "--resource",
-        "pullzone=1,2",
+        "PullZone=1,2",
         "--resource",
-        "pullzone=3",
+        "PullZone=3",
         "--resource",
-        "dnszone=*",
+        "DnsZone=*",
         "--ip",
         "203.0.113.0/24",
         "--expires",
@@ -100,7 +100,7 @@ def test_create_sends_fields(runner, frozen_now) -> None:
         Name="ci",
         Description="d",
         Permissions=["PullZone.Read", "PullZone.Purge"],
-        Resources={"pullzone": ["1", "2", "3"], "dnszone": ["*"]},
+        Resources={"PullZone": ["1", "2", "3"], "DnsZone": ["*"]},
         ValidIps=["203.0.113.0/24"],
         Expiry="2026-04-02T12:00:00Z",  # FROZEN_NOW + 90 days
     )
@@ -134,7 +134,7 @@ def test_create_global_allow(runner) -> None:
     ("args", "hint"),
     [
         (["--global-allow", "-p", "PullZone.Read"], "--global-allow"),
-        (["--resource", "pullzone"], "--resource"),
+        (["--resource", "PullZone"], "--resource"),
         (["--expires", "2020-01-01"], "--expires"),
         (["--expires", "soon"], "--expires"),
         (["--expires", "999999999999d"], "--expires"),
@@ -156,11 +156,11 @@ def test_copy_sends_only_given_fields(runner) -> None:
         "--name",
         "ci-2",
         "--resource",
-        "pullzone=",
+        "PullZone=",
         copy_scoped_api_key=NEW,
     )
     assert result.exit_code == 0, result.output
-    c.copy_scoped_api_key.assert_called_once_with("abc", Name="ci-2", Resources={"pullzone": []})
+    c.copy_scoped_api_key.assert_called_once_with("abc", Name="ci-2", Resources={"PullZone": []})
 
 
 def test_delete_with_yes(runner) -> None:
@@ -190,3 +190,26 @@ def test_copy_any_ip_with_ip_is_usage_error(runner) -> None:
     assert result.exit_code == 2
     assert "--any-ip" in result.output
     c.copy_scoped_api_key.assert_not_called()
+
+
+def test_create_warns_about_permission_without_resource(runner) -> None:
+    result, c = _run(
+        runner,
+        "api-key",
+        "create",
+        "--name",
+        "n",
+        "-p",
+        "PullZone.Read",
+        "-p",
+        "DnsZone.Read",
+        "--resource",
+        "pullzone=*",
+        "--resource",
+        "DnsZone=",
+        create_scoped_api_key=NEW,
+    )
+    assert result.exit_code == 0
+    assert "PullZone.Read has no" not in result.output  # type match ignores case
+    assert "DnsZone.Read has no --resource DnsZone=ID or DnsZone=*" in result.output
+    c.create_scoped_api_key.assert_called_once()
