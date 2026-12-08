@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from unittest.mock import patch
 
 import pytest
@@ -93,11 +94,13 @@ def test_create_sends_fields(runner, frozen_now) -> None:
         "90d",
         "--description",
         "d",
+        "--no-append-name-hash",
         create_scoped_api_key=NEW,
     )
     assert result.exit_code == 0, result.output
     c.create_scoped_api_key.assert_called_once_with(
         Name="ci",
+        append_name_hash=False,
         Description="d",
         Permissions=["PullZone.Read", "PullZone.Purge"],
         Resources={"PullZone": ["1", "2", "3"], "DnsZone": ["*"]},
@@ -108,7 +111,7 @@ def test_create_sends_fields(runner, frozen_now) -> None:
     assert "only once" in result.output
 
 
-def test_create_minimal_sends_only_name(runner) -> None:
+def test_create_appends_name_hash_by_default(runner) -> None:
     result, c = _run(
         runner,
         "--output-format",
@@ -119,15 +122,19 @@ def test_create_minimal_sends_only_name(runner) -> None:
         "ci",
         create_scoped_api_key=NEW,
     )
-    assert json.loads(result.output) == NEW
-    c.create_scoped_api_key.assert_called_once_with(Name="ci")
+    out = json.loads(result.output)
+    assert re.fullmatch(r"ci-[a-z0-9]{8}", out["Name"])
+    assert out == {**NEW, "Name": out["Name"]}
+    c.create_scoped_api_key.assert_called_once_with(Name=out["Name"], append_name_hash=False)
 
 
 def test_create_global_allow(runner) -> None:
     _, c = _run(
         runner, "api-key", "create", "--name", "a", "--global-allow", create_scoped_api_key=NEW
     )
-    c.create_scoped_api_key.assert_called_once_with(Name="a", GlobalAllow=True)
+    (call,) = c.create_scoped_api_key.call_args_list
+    assert call.kwargs["GlobalAllow"] is True
+    assert call.kwargs["Name"].startswith("a-")
 
 
 @pytest.mark.parametrize(
@@ -160,7 +167,10 @@ def test_copy_sends_only_given_fields(runner) -> None:
         copy_scoped_api_key=NEW,
     )
     assert result.exit_code == 0, result.output
-    c.copy_scoped_api_key.assert_called_once_with("abc", Name="ci-2", Resources={"PullZone": []})
+    (call,) = c.copy_scoped_api_key.call_args_list
+    assert call.args == ("abc",)
+    assert re.fullmatch(r"ci-2-[a-z0-9]{8}", call.kwargs.pop("Name"))
+    assert call.kwargs == {"append_name_hash": False, "Resources": {"PullZone": []}}
 
 
 def test_delete_with_yes(runner) -> None:
@@ -180,9 +190,19 @@ def test_delete_declined(runner) -> None:
 
 def test_copy_any_ip_sends_empty_list(runner) -> None:
     _, c = _run(
-        runner, "api-key", "copy", "abc", "--name", "n", "--any-ip", copy_scoped_api_key=NEW
+        runner,
+        "api-key",
+        "copy",
+        "abc",
+        "--name",
+        "n",
+        "--any-ip",
+        "--no-append-name-hash",
+        copy_scoped_api_key=NEW,
     )
-    c.copy_scoped_api_key.assert_called_once_with("abc", Name="n", ValidIps=[])
+    c.copy_scoped_api_key.assert_called_once_with(
+        "abc", Name="n", append_name_hash=False, ValidIps=[]
+    )
 
 
 def test_copy_any_ip_with_ip_is_usage_error(runner) -> None:
@@ -213,3 +233,25 @@ def test_create_warns_about_permission_without_resource(runner) -> None:
     assert "PullZone.Read has no" not in result.output  # type match ignores case
     assert "DnsZone.Read has no --resource DnsZone=ID or DnsZone=*" in result.output
     c.create_scoped_api_key.assert_called_once()
+
+
+@pytest.mark.parametrize("cmd", [["create"], ["copy", "abc"]])
+@pytest.mark.parametrize("name", ["-ci", "CI", "ci_key", "a" * 92])
+def test_bad_name_is_usage_error(runner, cmd, name) -> None:
+    result, c = _run(runner, "api-key", *cmd, "--name", name)
+    assert result.exit_code == 2
+    assert "--name" in result.output
+    c.create_scoped_api_key.assert_not_called()
+    c.copy_scoped_api_key.assert_not_called()
+
+
+def test_human_output_shows_final_name(runner) -> None:
+    result, _ = _run(runner, "api-key", "create", "--name", "ci", create_scoped_api_key=NEW)
+    assert re.search(r"ci-[a-z0-9]{8}", result.output)
+
+
+def test_explicit_append_name_hash_flag(runner) -> None:
+    _, c = _run(
+        runner, "api-key", "create", "--name", "ci", "--append-name-hash", create_scoped_api_key=NEW
+    )
+    assert re.fullmatch(r"ci-[a-z0-9]{8}", c.create_scoped_api_key.call_args.kwargs["Name"])

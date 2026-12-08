@@ -145,8 +145,8 @@ core.list_scoped_api_keys()
 core.iter_scoped_api_keys()  # all pages
 core.get_scoped_api_key_permissions()
 core.get_scoped_api_key(id)
-core.create_scoped_api_key(Name="ci", Permissions=[...])  # returns Id and Key; Key is shown only once
-core.copy_scoped_api_key(id, Name="ci-2")
+core.create_scoped_api_key(Name="ci", Permissions=[...])  # Name sent as ci-<8 random a-z0-9>; returns Id and Key (shown once)
+core.copy_scoped_api_key(id, Name="ci-2", append_name_hash=False)  # names: a-z, 0-9, -; start alphanumeric
 core.delete_scoped_api_key(id)
 ```
 

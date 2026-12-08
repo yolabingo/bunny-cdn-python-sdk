@@ -248,9 +248,11 @@ There is no list endpoint. Edge rules are read from `get_pull_zone(id)["EdgeRule
 | `iter_scoped_api_keys(per_page)` | GET | `/apikey/scoped` (paginated) |
 | `get_scoped_api_key_permissions()` | GET | `/apikey/scoped/permissions` |
 | `get_scoped_api_key(id)` | GET | `/apikey/scoped/{id}` |
-| `create_scoped_api_key(**kwargs)` | POST | `/apikey/scoped` |
-| `copy_scoped_api_key(id, **kwargs)` | POST | `/apikey/scoped/{id}/copy` |
+| `create_scoped_api_key(*, append_name_hash=True, **kwargs)` | POST | `/apikey/scoped` |
+| `copy_scoped_api_key(id, *, append_name_hash=True, **kwargs)` | POST | `/apikey/scoped/{id}/copy` |
 | `delete_scoped_api_key(id)` | DELETE | `/apikey/scoped/{id}` |
+
+Key names (a deliberate deviation from the bare API, decided Dec 2026): `create_scoped_api_key` and `copy_scoped_api_key` check `Name` with `scoped_api_key_name()` (exported from `bunny_cdn_sdk`). It must match `[a-z0-9][a-z0-9-]*`, or they raise `ValueError` before any request. By default (`append_name_hash=True`) they append `-` and 8 random base36 characters (`secrets`), so `ci` is sent as e.g. `ci-k35nw2za` and repeated runs don't clash on Bunny's unique-name rule. The response holds only `Id` and `Key`; to know the final name, build it with `scoped_api_key_name(name)` and pass `append_name_hash=False` (the CLI does this and prints it), or read it back with `get_scoped_api_key(id)`.
 
 Scoped keys authenticate with the same `AccessKey` header (prefix `bnyscpd_`); the `Key` returned by create/copy is a secret and DEBUG logs redact it by name.
 

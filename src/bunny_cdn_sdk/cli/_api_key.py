@@ -25,6 +25,7 @@ from bunny_cdn_sdk.cli._output import (
     output_result,
     sdk_errors,
 )
+from bunny_cdn_sdk.core import scoped_api_key_name
 
 api_key_app = App(
     name="api-key",
@@ -69,6 +70,23 @@ Expires = Annotated[
     ),
 ]
 Description = Annotated[str | None, Parameter(help="Description", show_default=False)]
+NAME_RULE = "a-z, 0-9 and -, starting with a letter or digit"
+AppendNameHash = Annotated[
+    bool,
+    Parameter(
+        negative="--no-append-name-hash",
+        help="Append - and 8 random a-z0-9 characters to --name, so it's unique "
+        "(ci becomes e.g. ci-k35nw2za)",
+    ),
+]
+
+
+def _key_name(name: str, append_hash: bool) -> str:
+    """The name to send, or a usage error (exit 2) for a bad --name."""
+    try:
+        return scoped_api_key_name(name, append_hash=append_hash)
+    except ValueError as exc:
+        raise UsageError(str(exc), "--name") from None
 
 
 def _resources(pairs: tuple[str, ...]) -> dict[str, list[str]]:
@@ -134,8 +152,8 @@ def _warn_unscoped(permissions: tuple[str, ...], resources: dict[str, list[str]]
             )
 
 
-def _show_new_key(result: Any, json_mode: bool) -> None:
-    output_result(result, columns=["Id", "Key"], json_mode=json_mode)
+def _show_new_key(result: Any, name: str, json_mode: bool) -> None:
+    output_result({**result, "Name": name}, columns=["Id", "Name", "Key"], json_mode=json_mode)
     if not json_mode:
         echo("Store the key now: Bunny shows it only once.", err=True)
 
@@ -193,7 +211,8 @@ def list_permissions(*, state: Injected) -> None:
 )
 def create_api_key(
     *,
-    name: Annotated[str, Parameter(help="Key name, unique on the account")],
+    name: Annotated[str, Parameter(help=f"Key name, unique on the account: {NAME_RULE}")],
+    append_name_hash: AppendNameHash = True,
     permission: Permission = None,
     resource: Resource = None,
     ip: Ip = None,
@@ -212,13 +231,15 @@ def create_api_key(
     if global_allow and (permission or resource):
         msg = "--global-allow grants everything; leave out --permission and --resource"
         raise UsageError(msg, "--global-allow")
+    key_name = _key_name(name, append_name_hash)
     with sdk_errors():
         fields = _fields(description, permission, resource, ip, expires)
         if global_allow:
             fields["GlobalAllow"] = True
         _warn_unscoped(permission or (), fields.get("Resources", {}))
         client = api_client(state, core.CoreClient)
-        _show_new_key(client.create_scoped_api_key(Name=name, **fields), state.json_output)
+        result = client.create_scoped_api_key(Name=key_name, append_name_hash=False, **fields)
+        _show_new_key(result, key_name, state.json_output)
 
 
 @api_key_app.command(
@@ -233,7 +254,10 @@ def copy_api_key(
     id: Annotated[str, Parameter(help="ID of the key to copy")],
     /,
     *,
-    name: Annotated[str, Parameter(help="Name for the new key, unique on the account")],
+    name: Annotated[
+        str, Parameter(help=f"Name for the new key, unique on the account: {NAME_RULE}")
+    ],
+    append_name_hash: AppendNameHash = True,
     permission: Permission = None,
     resource: Resource = None,
     ip: Ip = None,
@@ -253,12 +277,14 @@ def copy_api_key(
     if any_ip and ip:
         msg = "--any-ip allows every IP; leave out --ip"
         raise UsageError(msg, "--any-ip")
+    key_name = _key_name(name, append_name_hash)
     with sdk_errors():
         client = api_client(state, core.CoreClient)
         fields = _fields(description, permission, resource, ip, expires)
         if any_ip:
             fields["ValidIps"] = []
-        _show_new_key(client.copy_scoped_api_key(id, Name=name, **fields), state.json_output)
+        result = client.copy_scoped_api_key(id, Name=key_name, append_name_hash=False, **fields)
+        _show_new_key(result, key_name, state.json_output)
 
 
 @api_key_app.command(name="delete")
