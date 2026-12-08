@@ -7,8 +7,9 @@ A typed Python SDK for the [Bunny CDN](https://bunny.net) REST API.
 This package does not aim to cover every bunny.net API. It currently focuses on CDN, DNS, storage, Shield, request-log, Partner Portal and basic video-library workflows.
 
 ```bash
-uv add bunny-cdn-sdk                          # add the SDK to your project
-uv tool install 'bunny-cdn-sdk[cli]'          # install the bunnycdn CLI on your PATH
+uv add bunny-cdn-sdk                              # add the SDK to your project
+uvx --from 'bunny-cdn-sdk[cli]' bunnycdn --help   # run the bunnycdn CLI without installing
+uv tool install 'bunny-cdn-sdk[cli]'              # or install it on your PATH
 ```
 
 <details>
@@ -375,11 +376,22 @@ except BunnyAPIError as e:
 
 ## CLI
 
-Install with the `[cli]` extra:
+The CLI needs the `[cli]` extra. Run it without installing, with [`uvx`](https://docs.astral.sh/uv/guides/tools/) (it caches the environment, so later runs are fast):
 
 ```bash
-uv tool install 'bunny-cdn-sdk[cli]'          # bunnycdn on your PATH
-uvx --from 'bunny-cdn-sdk[cli]' bunnycdn --help  # or run once without installing
+export BUNNY_API_KEY=...
+uvx --from 'bunny-cdn-sdk[cli]' bunnycdn pull-zone list
+uvx --from 'bunny-cdn-sdk[cli]@latest' bunnycdn --version   # refresh to the newest release
+uvx --from 'bunny-cdn-sdk[cli]==2.8.0' bunnycdn --help      # pin a version (e.g. in CI)
+```
+
+Or install it as a tool, so `bunnycdn` is on your PATH:
+
+```bash
+uv tool install 'bunny-cdn-sdk[cli]'
+bunnycdn pull-zone list
+uv tool upgrade bunny-cdn-sdk      # update later
+uv tool uninstall bunny-cdn-sdk
 ```
 
 ```
@@ -403,10 +415,12 @@ Security:
   shield         Shield zones, WAF, rate limits, access lists, bot detection, event logs, metrics
 Account:
   billing        Account billing summary
+  api-key        Scoped API keys: list, permissions, create, copy, delete
 Partner (uses --partner-api-key):
   partner        Partner Portal: customers, billing, invoices, pricing, audit logs, products
 CLI LLM Tools:
   schema         Every command, option and env var as JSON (for scripts and AI agents)
+  docs           The full command reference as Markdown (also in docs/CLI.md)
 ```
 
 Partner Portal commands need the **partner API key** (`--partner-api-key` / `BUNNY_PARTNER_API_KEY`). If it isn't set they fall back to the account key (`BUNNY_API_KEY`), which only works when that key belongs to the partner account:
