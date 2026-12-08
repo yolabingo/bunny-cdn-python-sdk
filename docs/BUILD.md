@@ -90,15 +90,18 @@ uv run poe version-minor  # (or patch/major) — required first
 uv run poe release
 ```
 
-After the release PR is merged:
+Merging the release PR publishes it. On the push to `main`, after `lint` and `test` pass, CI's `release-tag` job checks for a `v<version>` tag. If there is none, it creates the tag with the autofix app's token, and the tag starts `publish.yml`.
+So any PR that changes the version in `pyproject.toml` releases when it merges: don't enable auto-merge on one unless you mean to publish.
+
+Run `release` on a release branch, not `main`: the prek hook blocks commits to `main`, and only the repo owner and the app can create `v*` tags.
+`release` runs `test-all`, commits the version bump, pushes the branch and opens a PR to `main`. It does not tag.
+If the CI job didn't tag (the app isn't set up, or the run failed), tag by hand:
 
 ```bash
 git switch main && git pull
 uv run poe release-tag    # tag vX.Y.Z on main and push it: this publishes to PyPI
 ```
 
-Run `release` on a release branch, not `main`: the prek hook blocks commits to `main`, and only the repo owner can push `v*` tags.
-`release` runs `test-all`, commits the version bump, pushes the branch and opens a PR to `main`. It does not tag.
 `release-tag` refuses unless you are on `main` with a clean tree, `HEAD` equals `origin/main`, and the tag does not exist yet. It then pushes `vX.Y.Z`, which triggers `publish.yml`.
 `publish.yml` also refuses a tag whose commit is not on `main` or whose name does not match the version in `pyproject.toml`.
 
@@ -141,8 +144,8 @@ uv run prek install            # Install the git pre-commit hook
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
-| `ci.yml` | Push/PR to `main` | `autofix` job (PRs from this repo, not Dependabot; needs the autofix app below): runs `lint-fix` and commits any changes to the PR branch with the app's token through the GitHub API (a verified commit), which starts CI on that commit; fork PRs get the diff in the `lint` job log instead. `lint` job (3.12): `test-lint-check`, `test-type`, `api-types-check`, non-blocking `test-audit`. `test` job (matrix 3.12–3.15): `test-pytest` |
-| `publish.yml` | Push of a `v*` tag (`release-tag`) | Check the tag is on `main` and matches the version, build, publish to PyPI via OIDC trusted publishing |
+| `ci.yml` | Push/PR to `main` | `autofix` job (PRs from this repo, not Dependabot; needs the autofix app below): runs `lint-fix` and commits any changes to the PR branch with the app's token through the GitHub API (a verified commit), which starts CI on that commit; fork PRs get the diff in the `lint` job log instead. `lint` job (3.12): `test-lint-check`, `test-type`, `api-types-check`, non-blocking `test-audit`. `test` job (matrix 3.12–3.15): `test-pytest`. `release-tag` job (push to `main`, after `lint` and `test`): when the version has no `v<version>` tag, creates it with the app's token, which starts `publish.yml` |
+| `publish.yml` | Push of a `v*` tag (CI's `release-tag` job, or `poe release-tag`) | Check the tag is on `main` and matches the version, build, publish to PyPI via OIDC trusted publishing |
 | `api-specs.yml` | Weekly (Monday) and manual | `uv run poe api-specs-check`: fails when Bunny's published specs differ from `docs/apis/`; then run `api-specs` locally |
 
 All actions are pinned to commit SHAs. `jactionlint` (a prek hook) checks the workflows with its `default` profile; `.github/jactionlint.yaml` keeps the Dependabot cooldown at 3 days to match `[tool.uv] exclude-newer`. To update the pins: `jactionlint update --diff --freeze`, then `--apply`.
@@ -154,7 +157,7 @@ These live in GitHub's settings, not in the repo; this list is the record. Check
 | Setting | Value |
 |---|---|
 | Rulesets: `main` | No deletion or force push; signed commits; changes through a PR (no approval needed); required checks `lint` and `test (3.12)`–`test (3.15)` from GitHub Actions; no extra approval for unattributed (bot) commits. Updates are not restricted, so a PR merges once the checks pass: `gh pr merge --auto --squash` (or `--merge`) needs no human merge. Only collaborators with write access (today just the owner) can merge or enable auto-merge |
-| Rulesets: `release tags` | `refs/tags/v*` can't be created, moved or deleted except by an admin, so a workflow token can't publish a release |
+| Rulesets: `release tags` | `refs/tags/v*` can't be created, moved or deleted except by an admin or the autofix app (bypass), so `GITHUB_TOKEN` can't publish a release |
 | Environment `pypi` | Deploys only from `v*` tags |
 | Actions | Only GitHub-owned actions plus `astral-sh/setup-uv`, `jdx/mise-action`, `pypa/gh-action-pypi-publish`; every action must be pinned to a full commit SHA; workflow token read-only by default and may not approve PRs; outside contributors' runs need approval |
 | Code security | Secret scanning with push protection, Dependabot alerts and security updates, CodeQL default setup (`actions`, `python`), private vulnerability reporting ([SECURITY.md](../SECURITY.md)) |
@@ -167,8 +170,9 @@ The `autofix` job pushes with a GitHub App token, not `GITHUB_TOKEN`: a `GITHUB_
 2. Generate a private key, and note the app's **Client ID**.
 3. Install the app on this repository only.
 4. Store them: `gh variable set AUTOFIX_APP_CLIENT_ID --body <client id>` and `gh secret set AUTOFIX_APP_PRIVATE_KEY < key.pem`; then delete the local key file.
+5. For automatic releases, add the app to the `release tags` ruleset's bypass list (Settings → Rules → Rulesets → release tags → Bypass list → Add bypass → the app, "Always allow").
 
-The app gets no bypass on the `main` ruleset: it can write PR branches, never `main`.
+The app gets no bypass on the `main` ruleset: it can write PR branches, never `main`. It is a bypass actor on the `release tags` ruleset, so CI's `release-tag` job can create `v*` tags; anyone holding its private key can therefore publish a release.
 
 Adding a third-party action means adding it to the allowed list (`actions/permissions/selected-actions`) as well as pinning it. Renaming a CI job means updating the `main` ruleset's required checks.
 
