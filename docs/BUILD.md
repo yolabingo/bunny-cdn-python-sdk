@@ -97,7 +97,7 @@ git switch main && git pull
 uv run poe release-tag    # tag vX.Y.Z on main and push it: this publishes to PyPI
 ```
 
-Run `release` on a release branch, not `main`: the prek hook blocks commits to `main`, and only the repo owner can merge to `main` or push `v*` tags.
+Run `release` on a release branch, not `main`: the prek hook blocks commits to `main`, and only the repo owner can push `v*` tags.
 `release` runs `test-all`, commits the version bump, pushes the branch and opens a PR to `main`. It does not tag.
 `release-tag` refuses unless you are on `main` with a clean tree, `HEAD` equals `origin/main`, and the tag does not exist yet. It then pushes `vX.Y.Z`, which triggers `publish.yml`.
 `publish.yml` also refuses a tag whose commit is not on `main` or whose name does not match the version in `pyproject.toml`.
@@ -153,7 +153,7 @@ These live in GitHub's settings, not in the repo; this list is the record. Check
 
 | Setting | Value |
 |---|---|
-| Rulesets: `main` | No deletion or force push; signed commits; changes through a PR (no approval needed); required checks `lint` and `test (3.12)`–`test (3.15)` from GitHub Actions; updates restricted, so only the owner (admin bypass, through a PR) can merge. Dependabot PRs are merged by hand |
+| Rulesets: `main` | No deletion or force push; signed commits; changes through a PR (no approval needed); required checks `lint` and `test (3.12)`–`test (3.15)` from GitHub Actions; no extra approval for unattributed (bot) commits. Updates are not restricted, so a PR merges once the checks pass: `gh pr merge --auto --squash` (or `--merge`) needs no human merge. Only collaborators with write access (today just the owner) can merge or enable auto-merge |
 | Rulesets: `release tags` | `refs/tags/v*` can't be created, moved or deleted except by an admin, so a workflow token can't publish a release |
 | Environment `pypi` | Deploys only from `v*` tags |
 | Actions | Only GitHub-owned actions plus `astral-sh/setup-uv`, `jdx/mise-action`, `pypa/gh-action-pypi-publish`; every action must be pinned to a full commit SHA; workflow token read-only by default and may not approve PRs; outside contributors' runs need approval |

@@ -24,6 +24,7 @@ A thin, typed Python SDK wrapping the Bunny CDN REST APIs using `httpx2`. Provid
 - **Before finishing a change**: run `uv run poe test-all` (lint + prek hooks + ty + generated-model check + pytest at ≥80% coverage; the prek jactionlint hook needs `mise install`). CI runs `test-ci`, the same checks with lint that fails instead of fixing.
 - **Live smoke tests**: `uv run poe test-smoke` runs `tests/smoke/` against the real API with `BUNNYCDN_API_PYTEST`. Every other run leaves them out (`-m "not smoke"`). They create and delete a `pytest-smoke-*` pull zone, so run them only when the user asks.
 - **Dependency audit**: `uv run poe test-audit` (`uv audit`, which is experimental in uv) runs locally and as a prek hook when `uv.lock` or `pyproject.toml` change. CI skips the hook and runs the audit as a non-blocking step, so a newly published vulnerability never fails CI.
+- **Merging**: once a PR is open and pushed, `gh pr merge --auto --squash` merges it when the required checks pass; no human merge is needed.
 - **Release**: `poe release` opens the release PR; `poe release-tag`, run on `main` after the merge, pushes the tag that publishes to PyPI. Don't run either unless asked.
 
 ### Bunny API specs ([docs/apis/](docs/apis/))
