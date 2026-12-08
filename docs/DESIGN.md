@@ -254,6 +254,8 @@ There is no list endpoint. Edge rules are read from `get_pull_zone(id)["EdgeRule
 
 Scoped keys authenticate with the same `AccessKey` header (prefix `bnyscpd_`); the `Key` returned by create/copy is a secret and DEBUG logs redact it by name.
 
+`Resources` is keyed by resource type, which is the permission's prefix in PascalCase (`PullZone` for `PullZone.Read`), although the spec's prose shows lowercase examples. [scoped-api-key-permissions.json](scoped-api-key-permissions.json) is the `get_scoped_api_key_permissions()` response captured from the live API in December 2026 (account owner's view): every resource type, its permissions, and which are `WildcardOnly`. Refresh it with `bunnycdn --output-format json api-key permissions > docs/scoped-api-key-permissions.json`.
+
 ## 6. Service: Storage API (`storage.py`)
 
 Constructor: `StorageClient(zone_name: str, password: str, region: str = "falkenstein", *, client: httpx2.Client | None = None, max_retries: int = 0, backoff_base: float = 0.5)`
