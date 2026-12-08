@@ -1649,7 +1649,8 @@ Keys can't be edited later: use `copy` to make a changed key, then `delete` the 
 
 **Parameters**:
 
-* `--name STR`: Key name, unique on the account **[required]**
+* `--name STR`: Key name, unique on the account: a-z, 0-9 and -, starting with a letter or digit **[required]**
+* `--append-name-hash, --no-append-name-hash`: Append - and 8 random a-z0-9 characters to --name, so it's unique (ci becomes e.g. ci-k35nw2za) *[default: True]*
 * `--permission, -p STR..., --empty-permission`: Permission to grant, e.g. PullZone.Read (repeatable); see `bunnycdn api-key permissions`
 * `--resource STR..., --empty-resource`: TYPE=ID[,ID...] or TYPE=* for all of that type (repeatable). TYPE is the permission's prefix (PullZone for PullZone.Read); each permission needs its type listed here. TYPE= (empty) denies the type
 * `--ip STR..., --empty-ip`: IP address or CIDR range allowed to use the key (repeatable); default any IP
@@ -1675,7 +1676,8 @@ keeps working until you delete it.
 
 **Parameters**:
 
-* `--name STR`: Name for the new key, unique on the account **[required]**
+* `--name STR`: Name for the new key, unique on the account: a-z, 0-9 and -, starting with a letter or digit **[required]**
+* `--append-name-hash, --no-append-name-hash`: Append - and 8 random a-z0-9 characters to --name, so it's unique (ci becomes e.g. ci-k35nw2za) *[default: True]*
 * `--permission, -p STR..., --empty-permission`: Permission to grant, e.g. PullZone.Read (repeatable); see `bunnycdn api-key permissions`
 * `--resource STR..., --empty-resource`: TYPE=ID[,ID...] or TYPE=* for all of that type (repeatable). TYPE is the permission's prefix (PullZone for PullZone.Read); each permission needs its type listed here. TYPE= (empty) denies the type
 * `--ip STR..., --empty-ip`: IP address or CIDR range allowed to use the key (repeatable); default any IP

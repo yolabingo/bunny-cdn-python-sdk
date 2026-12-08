@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import TYPE_CHECKING, Any
 
 import httpx2
 import pytest
 
-from bunny_cdn_sdk.core import CoreClient
+from bunny_cdn_sdk.core import CoreClient, scoped_api_key_name
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -81,14 +82,14 @@ ENDPOINTS: dict[str, tuple[Callable[[CoreClient], Any], str, str, dict, Any]] = 
         None,
     ),
     "create_scoped_api_key": (
-        lambda c: c.create_scoped_api_key(Name="n", Permissions=["p"]),
+        lambda c: c.create_scoped_api_key(Name="n", Permissions=["p"], append_name_hash=False),
         "POST",
         "/apikey/scoped",
         {},
         {"Name": "n", "Permissions": ["p"]},
     ),
     "copy_scoped_api_key": (
-        lambda c: c.copy_scoped_api_key("id1", Name="n2"),
+        lambda c: c.copy_scoped_api_key("id1", Name="n2", append_name_hash=False),
         "POST",
         "/apikey/scoped/id1/copy",
         {},
@@ -550,3 +551,30 @@ def test_iter_tagged_pull_zones_sends_filters() -> None:
         return httpx2.Response(200, json={"Items": [], "HasMoreItems": False})
 
     list(make_core_client(handler).iter_tagged_pull_zones(per_page=5, key="env", value="prod"))
+
+
+@pytest.mark.parametrize("call", ["create", "copy"])
+def test_scoped_api_key_name_gets_hash_by_default(call: str) -> None:
+    def send(c: CoreClient) -> Any:
+        if call == "create":
+            return c.create_scoped_api_key(Name="ci")
+        return c.copy_scoped_api_key("id1", Name="ci")
+
+    sent = json.loads(_capture(send).content)["Name"]
+    assert re.fullmatch(r"ci-[a-z0-9]{8}", sent)
+
+
+@pytest.mark.parametrize("name", ["", "-ci", "CI", "ci_key", "ci key", "ci.key"])
+def test_scoped_api_key_name_rejected(name: str) -> None:
+    with pytest.raises(ValueError, match="must start with a-z or 0-9"):
+        scoped_api_key_name(name)
+    client = make_core_client(lambda r: httpx2.Response(200, json={}))
+    with pytest.raises(ValueError, match="must start"):
+        client.create_scoped_api_key(Name=name, append_name_hash=False)
+
+
+def test_scoped_api_key_name_allows_digits_and_dashes() -> None:
+    assert scoped_api_key_name("0ci-key-2", append_hash=False) == "0ci-key-2"
+    assert (
+        len({scoped_api_key_name("ci") for _ in range(50)}) == 50
+    )  # random, not a hash of the name

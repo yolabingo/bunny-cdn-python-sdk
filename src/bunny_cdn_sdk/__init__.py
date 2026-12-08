@@ -18,7 +18,7 @@ from bunny_cdn_sdk._exceptions import (
     BunnyTimeoutError,
 )
 from bunny_cdn_sdk._retry import RetryTransport
-from bunny_cdn_sdk.core import CoreClient
+from bunny_cdn_sdk.core import CoreClient, scoped_api_key_name
 from bunny_cdn_sdk.logs import LoggingClient
 from bunny_cdn_sdk.partner import PartnerClient
 from bunny_cdn_sdk.shield import ShieldClient
@@ -40,4 +40,5 @@ __all__ = [
     "ShieldClient",
     "StorageClient",
     "__version__",
+    "scoped_api_key_name",
 ]

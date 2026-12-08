@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+import secrets
+import string
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any, Unpack
@@ -65,6 +68,34 @@ if TYPE_CHECKING:
 __all__ = ["CoreClient"]
 
 _BASE_URL = "https://api.bunny.net"
+
+
+_KEY_NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
+_HASH_ALPHABET = string.ascii_lowercase + string.digits
+
+
+def scoped_api_key_name(name: str, *, append_hash: bool = True) -> str:
+    """Check a scoped API key name and, by default, make it unique with a random suffix.
+
+    Args:
+        name: Base name: lowercase letters, digits and ``-``, starting with a letter or digit.
+        append_hash: Append ``-`` and 8 random base36 characters, e.g. ``ci-k35nw2za``.
+
+    Returns:
+        The name to send to Bunny.
+
+    Raises:
+        ValueError: If the name is empty, starts with ``-`` or has any other character.
+    """
+    if not _KEY_NAME.fullmatch(name):
+        msg = (
+            f"scoped API key name {name!r} must start with a-z or 0-9 "
+            "and contain only a-z, 0-9 and '-'"
+        )
+        raise ValueError(msg)
+    if not append_hash:
+        return name
+    return f"{name}-{''.join(secrets.choice(_HASH_ALPHABET) for _ in range(8))}"
 
 
 class CoreClient(_BaseClient):
@@ -1165,39 +1196,59 @@ class CoreClient(_BaseClient):
         )
 
     def create_scoped_api_key(
-        self, **kwargs: Unpack[CreateScopedApiKeyRequest]
+        self, *, append_name_hash: bool = True, **kwargs: Unpack[CreateScopedApiKeyRequest]
     ) -> CreateScopedApiKeyResponse:
         """Create a scoped API key. Keys cannot be edited after creation.
 
         Args:
-            **kwargs: Key properties (e.g. Name, Permissions, Resources).
+            append_name_hash: Append ``-`` and 8 random base36 characters to Name, so
+                repeated runs get unique names. Read the final name with
+                ``get_scoped_api_key(result["Id"])``, or build it first with
+                ``scoped_api_key_name()`` and pass ``append_name_hash=False``.
+            **kwargs: Key properties (e.g. Name, Permissions, Resources). Name: a-z, 0-9 and
+                ``-``, starting with a letter or digit.
 
         Returns:
             Dict with Id and Key. Key is the new secret, shown only once.
+
+        Raises:
+            ValueError: If Name breaks those rules.
         """
+        body = {**kwargs, "Name": scoped_api_key_name(kwargs["Name"], append_hash=append_name_hash)}
         return self._json(
             "POST",
             f"{self.base_url}/apikey/scoped",
-            json=kwargs,
+            json=body,
             expect=CreateScopedApiKeyResponse,
         )
 
     def copy_scoped_api_key(
-        self, id: str, **kwargs: Unpack[CopyScopedApiKeyRequest]
+        self,
+        id: str,
+        *,
+        append_name_hash: bool = True,
+        **kwargs: Unpack[CopyScopedApiKeyRequest],
     ) -> CreateScopedApiKeyResponse:
         """Copy a scoped API key into a new key.
 
         Args:
             id: ID of the key to copy.
-            **kwargs: Properties for the new key (e.g. Name).
+            append_name_hash: Append ``-`` and 8 random base36 characters to Name, as in
+                ``create_scoped_api_key``.
+            **kwargs: Properties for the new key (e.g. Name). Name: a-z, 0-9 and ``-``,
+                starting with a letter or digit.
 
         Returns:
             Dict with Id and Key. Key is the new secret, shown only once.
+
+        Raises:
+            ValueError: If Name breaks those rules.
         """
+        body = {**kwargs, "Name": scoped_api_key_name(kwargs["Name"], append_hash=append_name_hash)}
         return self._json(
             "POST",
             f"{self.base_url}/apikey/scoped/{id}/copy",
-            json=kwargs,
+            json=body,
             expect=CreateScopedApiKeyResponse,
         )
 
