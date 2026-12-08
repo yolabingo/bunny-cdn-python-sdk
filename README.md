@@ -454,6 +454,12 @@ bunnycdn --output-format json pull-zone list       # JSON on stdout
 bunnycdn --output-format json-file pull-zone list  # JSON in a new temp file; prints its path
 ```
 
+### AI agents
+
+For agents, the CLI works like an MCP server called through the shell: `bunnycdn schema` lists every command and its parameters as JSON, `--output-format json` returns JSON, and errors come back as one JSON line on stderr with a `retryable` flag.
+
+The agent skill [`.github/skills/bunnycdn-cli`](.github/skills/bunnycdn-cli/SKILL.md), in the open [Agent Skills](https://agentskills.io/specification) `SKILL.md` format, teaches an agent to use the CLI: command discovery, credentials, JSON output and errors, and running destructive commands safely. GitHub Copilot and VS Code read it from `.github/skills/`, and Claude Code through the `.claude/skills/bunnycdn-cli` symlink. To use it in another project, copy the `bunnycdn-cli` folder into that project's skills folder (`.github/skills/`, `.claude/skills/` or `.agents/skills/`). [`llms.txt`](llms.txt) gives agents an index of the docs.
+
 ### Scripts and other machine use
 
 The CLI uses [Rich](https://github.com/Textualize/rich) for tables, colours and boxed help. For scripts, CI and other programs:

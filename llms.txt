@@ -1,0 +1,38 @@
+# bunny-cdn-sdk
+
+> A thin, typed Python SDK (Python 3.12+, httpx2) for the Bunny CDN (bunny.net) REST APIs, plus an optional `bunnycdn` CLI. Methods map 1:1 to Bunny endpoints and return plain dicts annotated with TypedDicts generated from Bunny's OpenAPI specs.
+
+Install: `uv add bunny-cdn-sdk` (or `pip install bunny-cdn-sdk`); the CLI needs the extra: `uvx --from 'bunny-cdn-sdk[cli]' bunnycdn --help` or `uv tool install 'bunny-cdn-sdk[cli]'`.
+
+Things to know before writing code with it:
+
+- Five clients, each with its own credential: `CoreClient(api_key=...)` (pull zones, storage zones, DNS, load balancers, video libraries, scoped API keys, billing, statistics), `StorageClient(zone_name=..., password=..., region=...)` (Edge Storage files; the storage zone password, not the account key), `ShieldClient(api_key=...)` and `LoggingClient(api_key=...)` (pull zone request logs), both with the account key, and `PartnerClient(api_key=...)` with the Partner Portal key.
+- Clients are synchronous. Paged list methods take `page`/`per_page` and return one page; `iter_*` methods fetch every page. Batch helpers such as `get_pull_zones(ids)` fetch in parallel threads.
+- Request bodies are keyword arguments in Bunny's PascalCase field names, e.g. `core.create_pull_zone(Name="site", OriginUrl="https://example.com")`.
+- Results are plain `dict`s; the TypedDicts (`bunny_cdn_sdk.models.core`, `.shield`, `.partner`, `.logging`, `.storage`) are for editors and type checkers only, and every key is optional.
+- Errors are exceptions from `bunny_cdn_sdk`: `BunnyAuthenticationError`, `BunnyNotFoundError`, `BunnyRateLimitError`, `BunnyServerError` (all `BunnyAPIError`), `BunnyTimeoutError`, `BunnyConnectionError`, all under `BunnySDKError`. Retries with backoff are built in (`max_retries`, `backoff_base`).
+- Debug logging goes to the standard `bunny_cdn_sdk` logger at DEBUG, with secrets redacted; it logs failed requests, retries and responses that differ from Bunny's spec.
+- Scoped API keys: `create_scoped_api_key` and `copy_scoped_api_key` append a random `-xxxxxxxx` suffix to `Name` by default (`append_name_hash=False` to turn off), names must match `[a-z0-9][a-z0-9-]*`, and the returned `Key` secret is shown only once.
+- CLI for scripts and agents: `bunnycdn schema` prints every command, option and env var as JSON; `--output-format json` gives JSON on stdout and JSON errors on stderr with a `retryable` flag. Credentials come from `BUNNY_API_KEY`, `BUNNY_STORAGE_KEY`/`BUNNY_STORAGE_ZONE`/`BUNNY_STORAGE_REGION` and `BUNNY_PARTNER_API_KEY`.
+
+## Docs
+
+- [bunnycdn CLI agent skill](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/.github/skills/bunnycdn-cli/SKILL.md): how an agent should use the CLI (Agent Skills `SKILL.md`): command discovery with `bunnycdn schema`, credentials, JSON output and errors, safe deletes
+- [README](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/README.md): install, scope, quick start, every client's methods, retry, exceptions and the CLI
+- [CLI reference](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/docs/CLI.md): every `bunnycdn` command and option, generated from the code
+- [Logging](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/docs/LOGGING.md): every debug log event and its fields, redaction, JSON and structlog setups, catching spec drift in tests
+- [Design](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/docs/DESIGN.md): every SDK method with its HTTP method and path, and the decisions behind the API
+
+## API reference
+
+- [Bunny API specs manifest](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/docs/apis/manifest.json): Bunny's OpenAPI specs saved in the repo (gzipped JSON in `docs/apis/`), with source URLs and hashes
+- [Scoped API key permissions](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/docs/scoped-api-key-permissions.json): resource types and permissions grantable to scoped keys, captured from the live API
+- [Core models](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/src/bunny_cdn_sdk/models/core.py): generated TypedDicts for Core API requests and responses
+
+## Optional
+
+- [Debug-logging skill](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/.claude/skills/bunny-cdn-sdk-logging/SKILL.md): an agent skill for debugging failing Bunny calls with the SDK's logs
+- [Contributing guide for agents](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/AGENTS.md): constraints and workflow for changing this repo
+- [Build and release](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/docs/BUILD.md): poe tasks, CI, release process and repository settings
+- [Security policy](https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/SECURITY.md)
+- [PyPI](https://pypi.org/project/bunny-cdn-sdk/)
