@@ -13,6 +13,7 @@ import cyclopts
 from cyclopts import App, Group, Parameter
 
 from bunny_cdn_sdk import __version__, core
+from bunny_cdn_sdk.cli._api_key import api_key_app
 from bunny_cdn_sdk.cli._dns_zone import dns_zone_app
 from bunny_cdn_sdk.cli._load_balancer import load_balancer_app
 from bunny_cdn_sdk.cli._logs import EPILOG as LOGS_EPILOG
@@ -90,6 +91,8 @@ core_app.command(video_library_app)
 video_library_app.group = _STREAM
 core_app.command(shield_app)
 shield_app.group = _SECURITY
+core_app.command(api_key_app)
+api_key_app.group = _ACCOUNT
 core_app.command(partner_app)
 partner_app.group = _PARTNER
 

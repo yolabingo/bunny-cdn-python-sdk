@@ -103,6 +103,13 @@ Bunny CDN management CLI.
         - [`get`](#bunnycdn-shield-event-log-get)
         - [`search`](#bunnycdn-shield-event-log-search)
     - [`metrics`](#bunnycdn-shield-metrics)
+- [`api-key`](#bunnycdn-api-key)
+    - [`list`](#bunnycdn-api-key-list)
+    - [`get`](#bunnycdn-api-key-get)
+    - [`permissions`](#bunnycdn-api-key-permissions)
+    - [`create`](#bunnycdn-api-key-create)
+    - [`copy`](#bunnycdn-api-key-copy)
+    - [`delete`](#bunnycdn-api-key-delete)
 - [`partner`](#bunnycdn-partner)
     - [`customer`](#bunnycdn-partner-customer)
         - [`product`](#bunnycdn-partner-customer-product)
@@ -163,6 +170,7 @@ Bunny CDN management CLI.
 
 **Account**:
 
+* [`api-key`](#bunnycdn-api-key): Manage scoped API keys (keys limited to permissions, resources, IPs and an expiry).
 * [`billing`](#bunnycdn-billing): Display account billing summary.
 
 **Partner (uses --partner-api-key)**:
@@ -1583,6 +1591,112 @@ Show the metrics overview for a Shield zone.
 **Arguments**:
 
 * `ZONE_ID`: Shield zone ID **[required]**
+
+## bunnycdn api-key
+
+Manage scoped API keys (keys limited to permissions, resources, IPs and an expiry).
+
+**Global options**:
+
+* `--api-key STR`: Bunny account API key, used by every command except `partner`. *[env: BUNNY_API_KEY]*
+* `--partner-api-key STR`: Partner API key, used only by `partner` commands; falls back to --api-key. *[env: BUNNY_PARTNER_API_KEY]*
+* `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
+* `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
+* `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
+
+### bunnycdn api-key list
+
+```console
+bunnycdn api-key list
+```
+
+List all scoped API keys (never the secrets).
+
+### bunnycdn api-key get
+
+```console
+bunnycdn api-key get ID
+```
+
+Get a scoped API key's settings (never the secret).
+
+**Arguments**:
+
+* `ID`: Scoped API key ID **[required]**
+
+### bunnycdn api-key permissions
+
+```console
+bunnycdn api-key permissions
+```
+
+List the resource types and permissions you can grant.
+
+Use the resource types with --resource and the permissions with --permission.
+WildcardOnly permissions work only with TYPE=* (specific IDs don't grant them).
+
+### bunnycdn api-key create
+
+```console
+bunnycdn api-key create --name STR [OPTIONS]
+```
+
+Create a scoped API key and print its secret (shown only once).
+
+Keys can't be edited later: use `copy` to make a changed key, then `delete` the old one.
+
+**Parameters**:
+
+* `--name STR`: Key name, unique on the account **[required]**
+* `--permission, -p STR..., --empty-permission`: Permission to grant, e.g. PullZone.Read (repeatable); see `bunnycdn api-key permissions`
+* `--resource STR..., --empty-resource`: TYPE=ID[,ID...] or TYPE=* for all of that type (repeatable). Each permission needs its resource type listed here; TYPE= (empty) denies the type
+* `--ip STR..., --empty-ip`: IP address or CIDR range allowed to use the key (repeatable); default any IP
+* `--expires STR`: When the key stops working: YYYY-MM-DD, an ISO timestamp (UTC), or from now: 24h, 90d, 2w; default never
+* `--description STR`: Description
+* `--global-allow, --no-global-allow`: Full admin on every resource, like the account key; no -p/--resource *[default: False]*
+
+### bunnycdn api-key copy
+
+```console
+bunnycdn api-key copy --name STR [OPTIONS] ID
+```
+
+Make a new key from an existing one and print its secret (shown only once).
+
+Options you leave out are taken from the source key. --permission and --ip replace the
+source's lists; --resource replaces only the resource types you name. The source key
+keeps working until you delete it.
+
+**Arguments**:
+
+* `ID`: ID of the key to copy **[required]**
+
+**Parameters**:
+
+* `--name STR`: Name for the new key, unique on the account **[required]**
+* `--permission, -p STR..., --empty-permission`: Permission to grant, e.g. PullZone.Read (repeatable); see `bunnycdn api-key permissions`
+* `--resource STR..., --empty-resource`: TYPE=ID[,ID...] or TYPE=* for all of that type (repeatable). Each permission needs its resource type listed here; TYPE= (empty) denies the type
+* `--ip STR..., --empty-ip`: IP address or CIDR range allowed to use the key (repeatable); default any IP
+* `--expires STR`: When the key stops working: YYYY-MM-DD, an ISO timestamp (UTC), or from now: 24h, 90d, 2w; default never
+* `--description STR`: Description
+
+### bunnycdn api-key delete
+
+```console
+bunnycdn api-key delete [OPTIONS] ID
+```
+
+Delete a scoped API key (prompts for confirmation).
+
+**Arguments**:
+
+* `ID`: Scoped API key ID **[required]**
+
+**Parameters**:
+
+* `--yes, -y`: Skip confirmation prompt *[default: False]*
 
 ## bunnycdn partner
 

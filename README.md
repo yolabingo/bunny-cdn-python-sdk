@@ -38,7 +38,7 @@ Supported today:
 - Partner Portal API (customers, billing, pricing, products, audit logs) through `PartnerClient`.
 - Pull zone request logs through `LoggingClient`.
 - Load balancers and pull zone edge rules through `CoreClient`.
-- Optional CLI for the most common operations (pull zone tags and scoped API keys are SDK-only).
+- Optional CLI for the most common operations (pull zone tags are SDK-only).
 
 Not supported yet:
 
