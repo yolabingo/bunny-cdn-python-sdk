@@ -8,6 +8,7 @@ import tempfile
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, NoReturn, Protocol
 
 from cyclopts import CycloptsError, Parameter
@@ -39,12 +40,14 @@ class OutputFormat(StrEnum):
 
     human = "human"
     json = "json"
+    jsonl = "jsonl"
     json_file = "json-file"
 
 
 # Set by the meta-app launcher on every run (one CLI run per process); ``fail`` and
 # ``_write_json_file`` read it so they work without being handed the State.
 _format = OutputFormat.human
+_output_file = ""
 _command_path: tuple[str, ...] = ()
 
 
@@ -58,11 +61,12 @@ class State:
     zone_name: str = ""
     region: str = "falkenstein"
     output_format: OutputFormat = OutputFormat.human
+    output_file: str = ""
     command: tuple[str, ...] = ()
 
     @property
     def json_output(self) -> bool:
-        """True for ``json`` and ``json-file``: commands emit JSON instead of tables."""
+        """True for every format but ``human``: commands emit JSON instead of tables."""
         return self.output_format != OutputFormat.human
 
 
@@ -72,8 +76,8 @@ Injected = Annotated[State, Parameter(parse=False)]
 
 def set_state(state: State) -> None:
     """Record this run's output format and command path (called by the launcher)."""
-    global _format, _command_path
-    _format, _command_path = state.output_format, state.command
+    global _format, _output_file, _command_path
+    _format, _output_file, _command_path = state.output_format, state.output_file, state.command
 
 
 def echo(text: object = "", *, err: bool = False) -> None:
@@ -97,13 +101,36 @@ def _file_prefix() -> str:
     return "-".join(["bunnycdn", *_command_path])
 
 
+TEMPFILE = "TEMPFILE"
+
+
 def _write_json_file(data: Any, *, sort_keys: bool) -> None:
-    """Write ``data`` to a new uniquely named temp file and print its path."""
-    with tempfile.NamedTemporaryFile(
-        "w", prefix=f"{_file_prefix()}-", suffix=".json", delete=False, encoding="utf-8"
-    ) as f:
-        json.dump(data, f, indent=2, default=str, sort_keys=sort_keys)
-    echo(f.name)
+    """Write ``data`` to ``--output-file`` (created or overwritten) and print its path.
+
+    An empty ``--output-file`` or ``TEMPFILE`` writes a new uniquely named temp file instead.
+    """
+    target = None if _output_file in ("", TEMPFILE) else Path(_output_file)
+    tmp = ""
+    try:
+        # A named target is written beside itself, then swapped in, so a failed write
+        # never truncates the file it would replace.
+        with tempfile.NamedTemporaryFile(
+            "w",
+            prefix=f"{_file_prefix()}-",
+            suffix=".json",
+            dir=target.parent if target else None,
+            delete=False,
+            encoding="utf-8",
+        ) as f:
+            tmp = f.name
+            json.dump(data, f, indent=2, default=str, sort_keys=sort_keys)
+        if target:
+            Path(tmp).replace(target)
+    except OSError as exc:
+        if tmp:
+            Path(tmp).unlink(missing_ok=True)
+        fail("output_error", f"Cannot write {target or 'temp file'}: {exc.strerror or exc}")
+    echo(target or tmp)
 
 
 def report_error(
@@ -210,6 +237,17 @@ def sdk_errors() -> Generator[None, None, None]:
         fail(code, message, status=getattr(exc, "status_code", None), retryable=retryable)
 
 
+def _emit_json(data: Any, *, sort_keys: bool) -> None:
+    """Print ``data`` in the run's JSON format (``json``, ``jsonl`` or ``json-file``)."""
+    if _format == OutputFormat.json_file:
+        _write_json_file(data, sort_keys=sort_keys)
+    elif _format == OutputFormat.jsonl:  # one compact object per line; a dict is one line
+        for item in data if isinstance(data, list) else [data]:
+            echo(json.dumps(item, default=str, sort_keys=sort_keys))
+    else:
+        echo(json.dumps(data, indent=2, default=str, sort_keys=sort_keys))
+
+
 def output_result(
     data: Any,
     *,
@@ -228,10 +266,7 @@ def output_result(
     con = _console or console
 
     if json_mode:
-        if _format == OutputFormat.json_file:
-            _write_json_file(data, sort_keys=sort_keys)
-        else:
-            echo(json.dumps(data, indent=2, default=str, sort_keys=sort_keys))
+        _emit_json(data, sort_keys=sort_keys)
         return
 
     # Passthrough for plain strings and other non-dict/list scalars

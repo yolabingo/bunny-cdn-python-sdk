@@ -140,7 +140,8 @@ Bunny CDN management CLI.
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
 
 **CDN**:
@@ -193,7 +194,8 @@ Manage Bunny CDN pull zones.
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
 
 ### bunnycdn pull-zone list
@@ -400,7 +402,8 @@ Show CDN request logs for a pull zone (kept for 3 days; at most 3 days per query
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
 
 ## bunnycdn storage-zone
@@ -414,7 +417,8 @@ Manage Bunny CDN storage zones.
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
 
 ### bunnycdn storage-zone list
@@ -494,7 +498,8 @@ Manage Bunny CDN storage files.
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
 
 ### bunnycdn storage list
@@ -567,7 +572,8 @@ Manage Bunny CDN DNS zones.
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
 
 ### bunnycdn dns-zone record
@@ -717,7 +723,8 @@ Manage Bunny CDN load balancers.
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
 
 ### bunnycdn load-balancer origin-group
@@ -991,7 +998,8 @@ Manage Bunny CDN video libraries.
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
 
 ### bunnycdn video-library list
@@ -1071,7 +1079,8 @@ Manage Bunny Shield (WAF) zones and rules.
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
 
 ### bunnycdn shield zone
@@ -1603,7 +1612,8 @@ Manage scoped API keys (keys limited to permissions, resources, IPs and an expir
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
 
 ### bunnycdn api-key list
@@ -1712,7 +1722,8 @@ Partner Portal: customers, billing, pricing. Uses --partner-api-key.
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
 
 ### bunnycdn partner customer
@@ -1940,7 +1951,8 @@ for wildcard purges and whole pull-zone purges.
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
 
 ## bunnycdn stats
@@ -1969,7 +1981,8 @@ before noon UTC).
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
 
 ## bunnycdn billing
@@ -1987,7 +2000,8 @@ Display account billing summary.
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
 
 ## bunnycdn schema
@@ -2005,7 +2019,8 @@ Print every command, argument, option and env var as JSON (for scripts and AI ag
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*
 
 ## bunnycdn docs
@@ -2023,5 +2038,6 @@ Print the full command reference as Markdown (also saved as docs/CLI.md).
 * `--storage-key STR`: Bunny Storage Zone password. *[env: BUNNY_STORAGE_KEY]*
 * `--zone-name STR`: Bunny Storage Zone name. *[env: BUNNY_STORAGE_ZONE]*
 * `--region STR`: Storage region: falkenstein, de, ny, la, sg, syd, uk, se, br, jh. *[env: BUNNY_STORAGE_REGION]* *[default: falkenstein]*
-* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. json-file: JSON written to a new temp file whose path is printed. With json/json-file, errors are JSON on stderr. *[choices: human, json, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-format CHOICE`: human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one object per line. json-file: JSON written to --output-file, whose path is printed. With any JSON format, errors are JSON on stderr. *[choices: human, json, jsonl, json-file]* *[env: BUNNY_OUTPUT_FORMAT]* *[default: human]*
+* `--output-file STR`: With --output-format json-file: the file to create or overwrite (must end in .json). Empty or TEMPFILE writes a new temp file.
 * `--debug`: Log SDK debug output to stderr, including API responses that differ from spec. *[env: BUNNY_DEBUG]*

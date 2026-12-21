@@ -455,7 +455,9 @@ export BUNNY_STORAGE_REGION=falkenstein
 bunnycdn pull-zone list
 bunnycdn storage list path/
 bunnycdn --output-format json pull-zone list       # JSON on stdout
+bunnycdn --output-format jsonl pull-zone list      # JSON Lines on stdout: one zone per line
 bunnycdn --output-format json-file pull-zone list  # JSON in a new temp file; prints its path
+bunnycdn --output-format json-file --output-file zones.json pull-zone list  # JSON in zones.json; prints its path
 ```
 
 ### AI agents
@@ -484,12 +486,13 @@ The CLI uses [Rich](https://github.com/Textualize/rich) for tables, colours and 
 - **Data:** pass `--output-format` before the command (or set `BUNNY_OUTPUT_FORMAT`):
   - `human` (default): Rich tables and text.
   - `json`: plain JSON on stdout.
-  - `json-file`: JSON written to a new, uniquely named file in the system temp directory (Python `tempfile`), for example `bunnycdn-partner-customer-list-k3j9x2.json`. Only the path is printed on stdout. The name uses the command's sub-command words, never argument values, so IDs and emails don't appear in file listings. Files aren't deleted automatically.
+  - `jsonl`: [JSON Lines](https://jsonlines.org/) on stdout: each item of a list on its own line as compact JSON; a single object is one line.
+  - `json-file`: JSON written to the file named by `--output-file PATH`, which is created or overwritten and must end in `.json`. Without `--output-file`, or with an empty one or `TEMPFILE`, it goes to a new, uniquely named file in the system temp directory (Python `tempfile`), for example `bunnycdn-partner-customer-list-k3j9x2.json`; the name uses the command's sub-command words, never argument values, so IDs and emails don't appear in file listings, and these files aren't deleted automatically. Either way only the path is printed on stdout. `--output-file` with any other format is a usage error.
 
   Errors and progress notes go to stderr; failures exit non-zero.
-- **Errors:** with `json` or `json-file`, a failure prints one JSON line to stderr and exits 1:
+- **Errors:** with `json`, `jsonl` or `json-file`, a failure prints one JSON line to stderr and exits 1:
   `{"error": {"code": "rate_limited", "message": "Rate limited. Try again later.", "status": 429, "retryable": true}}`.
-  Codes: `authentication_failed`, `not_found`, `rate_limited`, `server_error`, `api_error`, `timeout`, `connection_error`, `sdk_error`, `invalid_argument`, `missing_api_key`, `missing_storage_auth`. `retryable` is true only for rate limits, 5xx errors, timeouts and connection errors. Bad usage (unknown option, invalid value) still exits 2 with plain text.
+  Codes: `authentication_failed`, `not_found`, `rate_limited`, `server_error`, `api_error`, `timeout`, `connection_error`, `sdk_error`, `invalid_argument`, `missing_api_key`, `missing_storage_auth`, `output_error` (`json-file` could not be written). `retryable` is true only for rate limits, 5xx errors, timeouts and connection errors. Bad usage (unknown option, invalid value) still exits 2 with plain text.
 - **Colour:** set `NO_COLOR=1` (or `TERM=dumb`) to drop ANSI colour codes. Rich also drops them on its own when stdout isn't a terminal.
 - **Help:** set `BUNNY_PLAIN_HELP=1` for plain-text `--help`, without boxes. Usage errors keep their box.
 - **Discovery:** `bunnycdn schema` prints every command with its arguments, options, types, choices, defaults and env vars as JSON (`schema_version` marks the format). An AI agent can read it once instead of walking `--help` page by page. Every `--help` ends with a footer pointing here.

@@ -333,7 +333,7 @@ def test_empty_env_var_is_unset(runner, var) -> None:
         (["logs", "1", "--from", "nonsense"], "Invalid value for --from"),  # our UsageError
     ],
 )
-@pytest.mark.parametrize("fmt", ["json", "json-file"])
+@pytest.mark.parametrize("fmt", ["json", "jsonl", "json-file"])
 def test_input_errors_are_json_in_json_formats(runner, args, needle, fmt) -> None:
     result = runner.invoke(app, ["--api-key", "k", "--output-format", fmt, *args])
     assert result.exit_code == 2
