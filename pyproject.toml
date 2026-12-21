@@ -72,14 +72,14 @@ exclude-newer = "3 days"
 install-deps = { cmd = "uv sync --all-groups --all-extras", help = "Install all dev dependencies and optional extras" }
 
 # --- deps ---
-# shortcut: mise has no release cooldown, so jactionlint, git-cliff and the uv patch get their newest release. Examine the release dates in the diff.
+# shortcut: mise has no release cooldown, so arbitre, git-cliff and the uv patch get their newest release. Examine the release dates in the diff.
 deps-bump.help  = "Bump uv.lock, prek hooks, Action SHAs and mise tools to the newest permitted versions (3-day cooldown, but not for mise tools; uv keeps its minor version)"
 deps-bump.shell = """
   set -e
   mise exec -- uv lock --upgrade
   prek autoupdate --cooldown-days 3
-  jactionlint update --apply --freeze --min-age=3
-  mise upgrade --bump jactionlint git-cliff
+  arbitre update --apply --freeze --min-age=3
+  mise upgrade --bump arbitre git-cliff
   mise use -q "uv@$(mise latest uv@$(mise current uv | cut -d. -f1-2))"
 """
 

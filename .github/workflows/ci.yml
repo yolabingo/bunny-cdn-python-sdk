@@ -98,11 +98,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      # jactionlint for its prek hook, at the .mise.toml pin
-      - name: Set up jactionlint
+      # arbitre for its prek hook, at the .mise.toml pin
+      - name: Set up arbitre
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01  # v5.6.2
         with:
-          install_args: jactionlint
+          install_args: arbitre
 
       - name: Install dependencies
         run: uv run poe install-deps

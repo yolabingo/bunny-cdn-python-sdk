@@ -34,12 +34,12 @@ repos:
         language: system
         types_or: [python, pyi]
         require_serial: true
-      # Needs jactionlint on PATH: pinned in .mise.toml. Rule profile in .github/jactionlint.yaml.
-      - id: jactionlint
-        name: jactionlint (GitHub Actions)
-        entry: jactionlint
+      # Needs arbitre on PATH: pinned in .mise.toml. Rule profile in .github/arbitre.yaml.
+      - id: arbitre
+        name: arbitre (GitHub Actions)
+        entry: arbitre
         language: system
-        files: ^\.github/(workflows/.*\.ya?ml|dependabot\.ya?ml|jactionlint\.yaml)$
+        files: ^\.github/(workflows/.*\.ya?ml|dependabot\.ya?ml|arbitre\.yaml)$
         pass_filenames: false
       # Runs when deps change, and on every `prek run --all-files` (so test-lint / test-all / CI).
       - id: uv-audit

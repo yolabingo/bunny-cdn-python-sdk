@@ -3,5 +3,5 @@ rules:
   dependabot-cooldown:
     config:
       # Repo policy is 3 days, matching `[tool.uv] exclude-newer = "3 days"` in
-      # pyproject.toml (also set in .github/jactionlint.yaml).
+      # pyproject.toml (also set in .github/arbitre.yaml).
       days: 3

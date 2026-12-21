@@ -1,0 +1,4 @@
+# Worktrunk project hooks: https://worktrunk.dev/hook/
+# A new worktree needs every group and extra: without the `cli` extra, `poe test-all` fails.
+[pre-start]
+venv = "uv run poe install-deps"
