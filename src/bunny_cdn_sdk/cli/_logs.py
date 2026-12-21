@@ -81,4 +81,4 @@ def logs_cmd(
     params = {k: v for k, v in params.items() if v is not None}
     with sdk_errors():
         rows = list(islice(client.iter_logs(pull_zone_id, limit=min(limit, 1000), **params), limit))
-        output_result(rows, columns=_COLUMNS, json_mode=state.json_output)
+        output_result(rows, columns=_COLUMNS, json_mode=state.json_output, sort_keys=False)

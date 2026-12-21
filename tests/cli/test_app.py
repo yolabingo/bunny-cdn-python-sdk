@@ -171,6 +171,16 @@ def test_output_result_json_mode_list(capsys) -> None:
     assert len(parsed) == 2
 
 
+def test_output_result_json_sorts_keys_at_every_depth(capsys) -> None:
+    output_result([{"b": 1, "a": {"z": 1, "y": 2}}], json_mode=True)
+    assert capsys.readouterr().out == json.dumps([{"a": {"y": 2, "z": 1}, "b": 1}], indent=2) + "\n"
+
+
+def test_output_result_json_sort_keys_false_keeps_api_order(capsys) -> None:
+    output_result({"b": 1, "a": 2}, json_mode=True, sort_keys=False)
+    assert list(json.loads(capsys.readouterr().out)) == ["b", "a"]
+
+
 def test_output_result_plain_mode(capsys) -> None:
     output_result("hello world", json_mode=False)
     captured = capsys.readouterr()

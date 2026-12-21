@@ -65,6 +65,7 @@ def _run(
     columns: list[str] | None = None,
     *,
     raw: bool = False,
+    sort_keys: bool = True,
 ) -> None:
     """Run ``call(client)`` and print the envelope's ``data`` (all of it if ``raw``)."""
     client = api_client(state, shield.ShieldClient)
@@ -80,6 +81,7 @@ def _run(
             result,
             columns=columns,
             json_mode=state.json_output or columns is None,
+            sort_keys=sort_keys,
         )
 
 
@@ -185,7 +187,7 @@ def waf_triggered(
     zone_id: Annotated[int, Parameter(help="Shield zone ID")], /, *, state: Injected
 ) -> None:
     """List triggered WAF rules."""
-    _run(state, lambda c: c.list_triggered_waf_rules(zone_id))
+    _run(state, lambda c: c.list_triggered_waf_rules(zone_id), sort_keys=False)
 
 
 @waf_app.command(
@@ -215,7 +217,7 @@ def waf_review(
     the trigger, keep the rule but only log matches, or disable the rule.
     """
     code = _review_action(action)
-    _run(state, lambda c: c.review_triggered_waf_rule(zone_id, rule_id, code))
+    _run(state, lambda c: c.review_triggered_waf_rule(zone_id, rule_id, code), sort_keys=False)
 
 
 @custom_rule_app.command(name="list")
@@ -465,7 +467,12 @@ def event_log_get(
     """
     if not re.fullmatch(r"\d{2}-\d{2}-\d{4}", date):  # the API's own MM-dd-yyyy passes through
         date = when(date, hint="DATE").strftime("%m-%d-%Y")
-    _run(state, lambda c: c.get_event_logs(zone_id, date, continuation_token), raw=True)
+    _run(
+        state,
+        lambda c: c.get_event_logs(zone_id, date, continuation_token),
+        raw=True,
+        sort_keys=False,
+    )
 
 
 @event_log_app.command(
@@ -484,7 +491,12 @@ def event_log_search(
     and `to` are passed through unchanged; the API does not document their
     units.
     """
-    _run(state, lambda c: c.search_event_logs(zone_id, **parse_set_pairs(set_)), raw=True)
+    _run(
+        state,
+        lambda c: c.search_event_logs(zone_id, **parse_set_pairs(set_)),
+        raw=True,
+        sort_keys=False,
+    )
 
 
 @shield_app.command(name="metrics")
@@ -492,4 +504,4 @@ def metrics(
     zone_id: Annotated[int, Parameter(help="Shield zone ID")], /, *, state: Injected
 ) -> None:
     """Show the metrics overview for a Shield zone."""
-    _run(state, lambda c: c.get_metrics_overview(zone_id))
+    _run(state, lambda c: c.get_metrics_overview(zone_id), sort_keys=False)

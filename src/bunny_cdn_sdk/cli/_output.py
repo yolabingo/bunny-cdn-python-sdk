@@ -97,12 +97,12 @@ def _file_prefix() -> str:
     return "-".join(["bunnycdn", *_command_path])
 
 
-def _write_json_file(data: Any) -> None:
+def _write_json_file(data: Any, *, sort_keys: bool) -> None:
     """Write ``data`` to a new uniquely named temp file and print its path."""
     with tempfile.NamedTemporaryFile(
         "w", prefix=f"{_file_prefix()}-", suffix=".json", delete=False, encoding="utf-8"
     ) as f:
-        json.dump(data, f, indent=2, default=str)
+        json.dump(data, f, indent=2, default=str, sort_keys=sort_keys)
     echo(f.name)
 
 
@@ -217,16 +217,21 @@ def output_result(
     json_mode: bool = False,
     highlight_col: str | None = None,
     footer_row: dict[str, Any] | None = None,
+    sort_keys: bool = True,
     _console: Console | None = None,
 ) -> None:
-    """Emit command output — JSON if json_mode, Rich table otherwise."""
+    """Emit command output — JSON if json_mode, Rich table otherwise.
+
+    JSON keys are sorted (at every depth) so saved resource state diffs cleanly in git;
+    commands that print activity rather than state (logs, stats, billing) pass ``sort_keys=False``.
+    """
     con = _console or console
 
     if json_mode:
         if _format == OutputFormat.json_file:
-            _write_json_file(data)
+            _write_json_file(data, sort_keys=sort_keys)
         else:
-            echo(json.dumps(data, indent=2, default=str))
+            echo(json.dumps(data, indent=2, default=str, sort_keys=sort_keys))
         return
 
     # Passthrough for plain strings and other non-dict/list scalars
