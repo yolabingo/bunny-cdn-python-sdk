@@ -20,6 +20,7 @@ from bunny_cdn_sdk.cli._logs import EPILOG as LOGS_EPILOG
 from bunny_cdn_sdk.cli._logs import logs_cmd
 from bunny_cdn_sdk.cli._options import FOOTER, From, To, UsageError, date_range, examples
 from bunny_cdn_sdk.cli._output import (
+    TEMPFILE,
     Injected,
     OutputFormat,
     State,
@@ -144,11 +145,22 @@ def main(
             env_var="BUNNY_OUTPUT_FORMAT",
             converter=_blank_is_unset,
             help=(
-                "human: tables and text. json: JSON on stdout. json-file: JSON written to a new "
-                "temp file whose path is printed. With json/json-file, errors are JSON on stderr."
+                "human: tables and text. json: JSON on stdout. jsonl: JSON Lines on stdout, one "
+                "object per line. json-file: JSON written to --output-file, whose path is printed. "
+                "With any JSON format, errors are JSON on stderr."
             ),
         ),
     ] = OutputFormat.human,
+    output_file: Annotated[
+        str | None,
+        Parameter(
+            show_default=False,
+            help=(
+                "With --output-format json-file: the file to create or overwrite (must end in "
+                ".json). Empty or TEMPFILE writes a new temp file."
+            ),
+        ),
+    ] = None,
     debug: Annotated[
         bool,
         Parameter(
@@ -167,7 +179,16 @@ def main(
     region = region or "falkenstein"
     output_format = output_format or OutputFormat.human
     command_path, _, _ = core_app.parse_commands(tokens)
-    state = State(api_key, partner_api_key, storage_key, zone_name, region, output_format)
+    if output_file is not None and output_format != OutputFormat.json_file:
+        report_error("usage_error", "--output-file needs --output-format json-file.")
+        sys.exit(2)
+    output_file = output_file or ""
+    if output_file not in ("", TEMPFILE) and not output_file.endswith(".json"):
+        report_error("usage_error", f"--output-file must end in .json: {output_file}")
+        sys.exit(2)
+    state = State(
+        api_key, partner_api_key, storage_key, zone_name, region, output_format, output_file
+    )
     state.command = tuple(command_path)
     set_state(state)
     if debug:

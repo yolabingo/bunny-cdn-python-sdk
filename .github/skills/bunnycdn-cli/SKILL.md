@@ -20,7 +20,9 @@ output, read JSON errors. Everything about individual commands and options is in
 3. Call with JSON: pass `--output-format json` before the command
    (`bunnycdn --output-format json pull-zone list`), or set `BUNNY_OUTPUT_FORMAT=json` once.
    The default, `human`, prints tables meant for people. Use `--output-format json-file` for
-   large results; it writes the JSON to a temp file and prints only its path.
+   large results; it writes the JSON to a temp file and prints only its path. Add
+   `--output-file out.json` to write (or overwrite) that file instead. `--output-format jsonl`
+   prints one compact JSON object per line, for line-by-line tools.
 4. Check the result: exit 0 is success. Otherwise stderr has one JSON line,
    `{"error": {"code", "message", "status", "retryable"}}`; exit 2 means bad usage (fix the
    call), exit 1 an API or runtime error. Retry only when `retryable` is true, with a delay.

@@ -16,7 +16,8 @@ SET_HELP = (
 
 FOOTER = (
     "Scripts and AI agents: `bunnycdn schema` prints every command as JSON; "
-    "--output-format json|json-file gives JSON output. BUNNY_PLAIN_HELP=1 gives plain-text help."
+    "--output-format json|jsonl|json-file gives JSON output. "
+    "BUNNY_PLAIN_HELP=1 gives plain-text help."
 )
 
 # Shared parameter types: use as `yes: Yes = False`, `set_: Set = ()`.
