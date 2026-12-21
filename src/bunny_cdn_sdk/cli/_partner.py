@@ -78,17 +78,24 @@ def _run(
     state: Injected,
     call: Callable[[partner.PartnerClient], Any],
     columns: list[str] | None = None,
+    *,
+    sort_keys: bool = True,
 ) -> None:
     """Run ``call(client)`` and print the result (JSON when no columns or a JSON output format)."""
     client = api_client(state, partner.PartnerClient, partner=True)
     with sdk_errors():
-        output_result(call(client), columns=columns, json_mode=state.json_output or columns is None)
+        output_result(
+            call(client),
+            columns=columns,
+            json_mode=state.json_output or columns is None,
+            sort_keys=sort_keys,
+        )
 
 
 @partner_app.command(name="overview")
 def overview(*, state: Injected) -> None:
     """Show the partner overview."""
-    _run(state, lambda c: c.get_partner_overview())
+    _run(state, lambda c: c.get_partner_overview(), sort_keys=False)
 
 
 @partner_app.command(name="contract")
@@ -114,7 +121,7 @@ def customer_get(
     id: Annotated[str, Parameter(help="Customer user ID")], /, *, state: Injected
 ) -> None:
     """Show a customer overview."""
-    _run(state, lambda c: c.get_customer_overview(id))
+    _run(state, lambda c: c.get_customer_overview(id), sort_keys=False)
 
 
 @customer_app.command(
@@ -177,7 +184,7 @@ def customer_billing(
     with sdk_errors():
         data = client.get_customer_billing(id)
         if state.json_output:
-            output_result(data, json_mode=True)
+            output_result(data, json_mode=True, sort_keys=False)
         else:
             output_result(data.get("BillingRecords") or [], columns=_BILLING_COLS)
 
@@ -298,12 +305,12 @@ def customer_audit(
         else:
             page = client.get_audit_log(id, date, **filters)
             if state.json_output:
-                output_result(page, json_mode=True)
+                output_result(page, json_mode=True, sort_keys=False)
                 return
             rows = page.get("Logs") or []
             if page.get("HasMoreData"):
                 err_console.print("More entries available; use --all.")
-        output_result(rows, columns=_AUDIT_COLS, json_mode=state.json_output)
+        output_result(rows, columns=_AUDIT_COLS, json_mode=state.json_output, sort_keys=False)
 
 
 @product_app.command(name="list")

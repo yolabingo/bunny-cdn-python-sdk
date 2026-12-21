@@ -363,6 +363,7 @@ def stats_cmd(
             json_mode=state.json_output,
             highlight_col=None if state.json_output else highlight,
             footer_row=None if state.json_output else footer,
+            sort_keys=False,
         )
 
         if not state.json_output:
@@ -389,13 +390,15 @@ def billing_cmd(*, state: Injected) -> None:
 
     with sdk_errors():
         billing = client.get_billing()
-        output_result(billing, columns=_BILLING_COLUMNS, json_mode=state.json_output)
+        output_result(
+            billing, columns=_BILLING_COLUMNS, json_mode=state.json_output, sort_keys=False
+        )
 
 
 @core_app.command(name="schema", group=_TOOLS)
 def schema_cmd() -> None:
     """Print every command, argument, option and env var as JSON (for scripts and AI agents)."""
-    output_result(build_schema(core_app, __version__), json_mode=True)
+    output_result(build_schema(core_app, __version__), json_mode=True, sort_keys=False)
 
 
 @core_app.command(name="docs", group=_TOOLS)

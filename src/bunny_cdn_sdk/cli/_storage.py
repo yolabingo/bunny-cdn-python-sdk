@@ -50,7 +50,7 @@ def list_files(
     with sdk_errors():
         client = StorageClient(state.zone_name, state.storage_key, region=state.region)
         files = client.list(path)
-        output_result(files, columns=_COLUMNS, json_mode=state.json_output)
+        output_result(files, columns=_COLUMNS, json_mode=state.json_output, sort_keys=False)
 
 
 @storage_app.command(
