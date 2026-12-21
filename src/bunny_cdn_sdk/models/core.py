@@ -1394,6 +1394,11 @@ class ResetPullZoneSecurityKeyModel(TypedDict, total=False):
     SecurityKey: str | None
 
 
+class ResolvedDnsZoneModel(TypedDict, total=False):
+    Domain: str | None
+    Id: int
+
+
 class SafeHopStatisticsModel(TypedDict, total=False):
     RequestsRetriedChart: dict[str, int] | None
     RequestsSavedChart: dict[str, int] | None
@@ -1499,17 +1504,20 @@ class StorageZoneModel(TypedDict, total=False):
     Deleted: bool
     Discount: int
     FilesStored: int
+    FtpEnabled: bool
     Id: int
     Name: str | None
     Password: str | None
     PriceOverride: float
     PullZones: list[PullZoneModel] | None
+    ReadOnly: bool
     ReadOnlyPassword: str | None
     Region: str | None
     ReplicationChangeInProgress: bool
     ReplicationRegions: list[str] | None
     Rewrite404To200: bool
     S3Hostname: str | None
+    SftpEnabled: bool
     StorageHostname: str | None
     StorageUsed: int
     StorageZoneType: StorageZoneS3Type
@@ -1518,9 +1526,11 @@ class StorageZoneModel(TypedDict, total=False):
 
 
 class StorageZoneModelAdd(TypedDict, total=False):
+    FtpEnabled: bool | None
     Name: str
     Region: str
     ReplicationRegions: list[str] | None
+    SftpEnabled: bool | None
     StorageZoneType: StorageZoneS3Type
     ZoneTier: StorageZoneTier
 
@@ -1536,9 +1546,11 @@ type StorageZoneS3Type = int  # 0=NotSupported, 1=Supported
 
 class StorageZoneSettingsModel(TypedDict, total=False):
     Custom404FilePath: str | None
+    FtpEnabled: bool | None
     OriginUrl: str | None
     ReplicationZones: list[str] | None
     Rewrite404To200: bool | None
+    SftpEnabled: bool | None
 
 
 class StorageZoneStatisticsModel(TypedDict, total=False):
@@ -1857,6 +1869,7 @@ OPERATIONS: dict[str, tuple[str | None, str | None]] = {
     "POST /dnszone": ("DnsZoneAddModel", None),
     "POST /dnszone/checkavailability": ("ZoneAvailabilityRequestModel", None),
     "POST /dnszone/records/scan": ("TriggerDnsZoneRecordScanRequest", "DnsZoneRecordScanTriggerResponse"),
+    "GET /dnszone/resolve": (None, "ResolvedDnsZoneModel"),
     "GET /dnszone/{id}": (None, "DnsZoneModel"),
     "POST /dnszone/{id}": ("UpdateDnsZoneModel", "DnsZoneModel"),
     "DELETE /dnszone/{id}": (None, None),

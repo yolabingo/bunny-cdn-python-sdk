@@ -182,6 +182,7 @@ Constructor: `CoreClient(api_key: str, base_url: str = "https://api.bunny.net", 
 | `list_dns_zones(page, per_page, search)` | GET | `/dnszone` |
 | `iter_dns_zones(per_page, search)` | GET | `/dnszone` (auto-paginate) |
 | `get_dns_zone(id)` | GET | `/dnszone/{id}` |
+| `resolve_dns_zone(domain)` | GET | `/dnszone/resolve` |
 | `create_dns_zone(**kwargs)` | POST | `/dnszone` |
 | `update_dns_zone(id, **kwargs)` | POST | `/dnszone/{id}` |
 | `delete_dns_zone(id)` | DELETE | `/dnszone/{id}` |

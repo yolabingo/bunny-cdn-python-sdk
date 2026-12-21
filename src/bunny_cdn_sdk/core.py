@@ -50,6 +50,7 @@ from bunny_cdn_sdk.models.core import (
     PullZoneTagsModel,
     RegionPublicIndexResponse,
     RemovePullZoneTagsEndpointRemoveTagsResponse,
+    ResolvedDnsZoneModel,
     StatisticsModel,
     StorageZoneModel,
     StorageZoneModelAdd,
@@ -572,6 +573,23 @@ class CoreClient(_BaseClient):
             DNS zone dict.
         """
         return self._json("GET", f"{self.base_url}/dnszone/{id}", expect=DnsZoneModel)
+
+    def resolve_dns_zone(self, domain: str) -> ResolvedDnsZoneModel:
+        """Look up a DNS zone's ID by its domain.
+
+        Args:
+            domain: Zone domain as added, e.g. example.com (case-insensitive;
+                subdomains are not resolved to their parent zone).
+
+        Returns:
+            Dict with the zone's Id and Domain.
+        """
+        return self._json(
+            "GET",
+            f"{self.base_url}/dnszone/resolve",
+            params={"domain": domain},
+            expect=ResolvedDnsZoneModel,
+        )
 
     def create_dns_zone(self, **kwargs: Unpack[DnsZoneAddModel]) -> dict:
         """Create a new DNS zone.
