@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-RAW = "https://raw.githubusercontent.com/yolabingo/bunny-cdn-python-sdk/main/"
+RAW = "https://raw.githubusercontent.com/yolabingo/bunny-cdn-sdk/main/"
 SKILLS = sorted({*ROOT.glob(".github/skills/*/SKILL.md"), *ROOT.glob(".claude/skills/*/SKILL.md")})
 
 

@@ -7,7 +7,7 @@ Security fixes go into the latest release on PyPI. Upgrade to it before you repo
 ## Reporting a vulnerability
 
 Report it privately through GitHub: **Security → Report a vulnerability** on this repository
-(<https://github.com/yolabingo/bunny-cdn-python-sdk/security/advisories/new>).
+(<https://github.com/yolabingo/bunny-cdn-sdk/security/advisories/new>).
 Do not open a public issue for a vulnerability.
 
 Include the SDK version, what you did, what happened, and the impact you see.
