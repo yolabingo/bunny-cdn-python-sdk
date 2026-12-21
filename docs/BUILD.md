@@ -37,6 +37,13 @@ Run `uv run poe` to list them all.
 uv run poe install-deps   # uv sync --all-groups --all-extras
 ```
 
+### Dependency updates
+```bash
+uv run poe deps-bump      # Bump uv.lock, prek hook revs, Action SHA pins and mise tools to the newest allowed versions
+```
+
+A second run makes no changes. The task obeys the 3-day cooldown (`exclude-newer`, `--cooldown-days`, `--min-age`), but mise tools have no cooldown. The task keeps uv on its current minor version, because a new uv minor version can break the build. To move to a new uv minor version, change the `uv_build` bound in `pyproject.toml` at the same time. The `dependency-updates` skill (`.claude/skills/dependency-updates/`) gives the full procedure, which includes the Bunny API spec updates.
+
 ### Checks
 ```bash
 uv run poe lint-fix       # ruff check --fix + ruff format on src/ tests/ (the CI autofix job runs this)
@@ -79,10 +86,13 @@ uv run poe cli-docs-check  # Exit 1 if docs/CLI.md is out of date (test-lint-che
 ### Version
 ```bash
 uv run poe version        # Show current version
-uv run poe version-patch  # X.Y.Z → X.Y.Z+1
-uv run poe version-minor  # X.Y.Z → X.Y+1.0
-uv run poe version-major  # X.Y.Z → X+1.0.0
+uv run poe version-patch  # X.Y.Z → X.Y.Z+1, then changelog
+uv run poe version-minor  # X.Y.Z → X.Y+1.0, then changelog
+uv run poe version-major  # X.Y.Z → X+1.0.0, then changelog
+uv run poe changelog      # Regenerate CHANGELOG.md with git-cliff
 ```
+
+`CHANGELOG.md` is generated, so do not edit it by hand. git-cliff (pinned in `.mise.toml`, configured in `cliff.toml`) reads the commit titles on `main`, which are the squash-merged PR titles. It shows only `feat`, `fix`, `perf` and `refactor` commits and breaking changes (`!`). The PR title is the changelog entry, so write it for users of the SDK. `poe release` names its PR after the first `feat`, `fix`, `perf` or `refactor` commit on the branch, because the changelog leaves out a `release:` title. The release-branch commits stand in for the PR until it merges. After the merge, the next run uses the PR title. Run the version task after you commit the change, so the commits are in the new section. History starts after v2.1.4.
 
 ### Release
 
@@ -159,7 +169,7 @@ uv run prek install            # Install the git pre-commit hook
 | `publish.yml` | Push of a `v*` tag (CI's `release-tag` job, or `poe release-tag`) | Check the tag is on `main` and matches the version, build, publish to PyPI via OIDC trusted publishing |
 | `api-specs.yml` | Weekly (Monday) and manual | `uv run poe api-specs-check`: fails when Bunny's published specs differ from `docs/apis/`; then run `api-specs` locally |
 
-All actions are pinned to commit SHAs. `jactionlint` (a prek hook) checks the workflows with its `default` profile; `.github/jactionlint.yaml` keeps the Dependabot cooldown at 3 days to match `[tool.uv] exclude-newer`. To update the pins: `jactionlint update --diff --freeze`, then `--apply`.
+All actions are pinned to commit SHAs. `jactionlint` (a prek hook) checks the workflows with its `default` profile; `.github/jactionlint.yaml` keeps the Dependabot cooldown at 3 days to match `[tool.uv] exclude-newer`. To update the pins, run `uv run poe deps-bump` (see [Dependency updates](#dependency-updates)). To only see the changes, run `jactionlint update --diff --freeze`.
 
 ## Repository security settings
 

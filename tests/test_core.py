@@ -329,6 +329,13 @@ ENDPOINTS: dict[str, tuple[Callable[[CoreClient], Any], str, str, dict, Any]] = 
         None,
     ),
     "get_dns_zone": (lambda c: c.get_dns_zone(3), "GET", "/dnszone/3", {}, None),
+    "resolve_dns_zone": (
+        lambda c: c.resolve_dns_zone("ex.com"),
+        "GET",
+        "/dnszone/resolve",
+        {"domain": "ex.com"},
+        None,
+    ),
     "create_dns_zone": (
         lambda c: c.create_dns_zone(Domain="ex.com"),
         "POST",

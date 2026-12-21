@@ -1,6 +1,6 @@
 {
   "source_index": "https://bunny.net/docs/_llms/api-reference.txt",
-  "updated_at": "2026-12-07T21:10:27Z",
+  "updated_at": "2026-12-21T17:41:38Z",
   "specs": {
     "core": {
       "url": "https://core-api-public-docs.b-cdn.net/docs/v3/public.json",
@@ -8,19 +8,19 @@
       "title": "bunny.net API",
       "version": "1.0.0",
       "spec_format": "3.0.0",
-      "paths": 96,
-      "sha256": "31cd9ee23e72d2275c993f6d421f5e60ea58d9848acae53c7281f77baee31ae5",
-      "updated_at": "2026-12-07T21:09:41Z"
+      "paths": 97,
+      "sha256": "72f7dfe3307eda146a301e9e109a44e7f45c0da6744dd3c59376095f53c6e506",
+      "updated_at": "2026-12-21T17:41:38Z"
     },
     "database": {
       "url": "https://api.bunny.net/database/docs/private/api.json",
       "file": "database.json.gz",
       "title": "Bunny Database Backend API",
-      "version": "1.0.1",
+      "version": "1.0.3",
       "spec_format": "3.1.0",
       "paths": 12,
-      "sha256": "78c80e8067fc49fe5ccb8faa19157bba052ee1c6647b22d9736b060576bab24b",
-      "updated_at": "2026-12-07T21:10:27Z"
+      "sha256": "37ece4c4ced3a510671a8be061d82063cd20824951c85f16caaaea0eb224bab0",
+      "updated_at": "2026-12-21T17:41:38Z"
     },
     "edge-scripting": {
       "url": "https://core-api-public-docs.b-cdn.net/docs/v3/compute.json",
@@ -28,9 +28,9 @@
       "title": "bunny.net Compute API",
       "version": "1.0.0",
       "spec_format": "3.0.0",
-      "paths": 16,
-      "sha256": "5e287d355db17f79597432a5787e92add602326a7bc6b313f9de048bfe3c50e9",
-      "updated_at": "2026-12-07T21:09:41Z"
+      "paths": 17,
+      "sha256": "02ab028c73fb8dc31acda5b3e16e73a67fcf3086ff96fecc399f3a73f9264fb0",
+      "updated_at": "2026-12-21T17:41:38Z"
     },
     "logging": {
       "url": "https://logging.bunnycdn.com/docs/all/swagger.json",
@@ -48,9 +48,9 @@
       "title": "Public API",
       "version": "1.0",
       "spec_format": "3.0.4",
-      "paths": 44,
-      "sha256": "e2b144669f183b8c8129e3771896827a6586f2a6d24e33a964abc312066e104c",
-      "updated_at": "2026-12-07T21:09:41Z"
+      "paths": 45,
+      "sha256": "ae6c623625f292567f10306ab549df493dbc41be5c45c595ce12b8e6a1e6fdaa",
+      "updated_at": "2026-12-21T17:41:38Z"
     },
     "origin-errors": {
       "url": "https://bunny.net/docs/api-reference/origin-errors/openapi.json",
@@ -69,8 +69,8 @@
       "version": "1.0.0",
       "spec_format": "3.0.0",
       "paths": 12,
-      "sha256": "228087b6391d14a3420246001c57d0cc00f32520af9de8f38ff99b6bf06eb145",
-      "updated_at": "2026-11-17T15:53:56Z"
+      "sha256": "89c975d2bc55baee1185e8aa7dd3f48d0d830d23c48a1b283178460ac273e9a7",
+      "updated_at": "2026-12-21T17:41:38Z"
     },
     "shield": {
       "url": "https://api.bunny.net/shield/docs/v1/swagger.json",
@@ -96,11 +96,11 @@
       "url": "https://video.bunnycdn.com/openapi/bunnynet-video-api.public.json",
       "file": "stream.json.gz",
       "title": "Stream API",
-      "version": "1.6.30",
+      "version": "1.6.35",
       "spec_format": "3.0.0",
       "paths": 21,
-      "sha256": "2a3b75785167430d8c909a5088e18ee87a02409aca87bddf2c4c93060e3cad17",
-      "updated_at": "2026-12-07T21:09:41Z"
+      "sha256": "e39fb69469c59ff3ece2ad90202a8dd33bdb38810c8fcbfb05e0421be67dfedb",
+      "updated_at": "2026-12-21T17:41:38Z"
     }
   }
 }

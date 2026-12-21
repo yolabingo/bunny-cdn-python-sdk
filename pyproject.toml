@@ -1,6 +1,6 @@
 [project]
 name = "bunny-cdn-sdk"
-version = "2.9.0"
+version = "2.10.0"
 description = "Python SDK for the Bunny CDN API"
 readme = "README.md"
 authors = [
@@ -31,9 +31,10 @@ dependencies = [
 Homepage = "https://github.com/yolabingo/bunny-cdn-python-sdk"
 Repository = "https://github.com/yolabingo/bunny-cdn-python-sdk"
 "Bug Tracker" = "https://github.com/yolabingo/bunny-cdn-python-sdk/issues"
+Changelog = "https://github.com/yolabingo/bunny-cdn-python-sdk/blob/main/CHANGELOG.md"
 
 [build-system]
-requires = ["uv_build>=0.13.7,<0.14.0"]
+requires = ["uv_build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"
 
 [project.optional-dependencies]
@@ -69,6 +70,18 @@ exclude-newer = "3 days"
 [tool.poe.tasks]
 # --- setup ---
 install-deps = { cmd = "uv sync --all-groups --all-extras", help = "Install all dev dependencies and optional extras" }
+
+# --- deps ---
+# shortcut: mise has no release cooldown, so jactionlint, git-cliff and the uv patch get their newest release. Examine the release dates in the diff.
+deps-bump.help  = "Bump uv.lock, prek hooks, Action SHAs and mise tools to the newest permitted versions (3-day cooldown, but not for mise tools; uv keeps its minor version)"
+deps-bump.shell = """
+  set -e
+  mise exec -- uv lock --upgrade
+  prek autoupdate --cooldown-days 3
+  jactionlint update --apply --freeze --min-age=3
+  mise upgrade --bump jactionlint git-cliff
+  mise use -q "uv@$(mise latest uv@$(mise current uv | cut -d. -f1-2))"
+"""
 
 # --- test ---
 lint-fix    = { sequence = [
@@ -112,9 +125,15 @@ api-specs       = { sequence = [
 api-specs-check = { cmd = "python tools/fetch_api_specs.py --check", help = "Exit 1 if Bunny's published OpenAPI specs differ from docs/apis/" }
 api-types       = { cmd = "python tools/gen_types.py", help = "Regenerate TypedDict models in src/bunny_cdn_sdk/models/ from docs/apis/" }
 api-types-check = { cmd = "python tools/gen_types.py --check", help = "Exit 1 if src/bunny_cdn_sdk/models/ is out of date with docs/apis/" }
-version-patch = { cmd = "uv version --bump patch", help = "Bump patch version (X.Y.Z+1)" }
-version-minor = { cmd = "uv version --bump minor", help = "Bump minor version (X.Y+1.0)" }
-version-major = { cmd = "uv version --bump major", help = "Bump major version (X+1.0.0)" }
+changelog     = { shell = """
+  set -e
+  v="v$(uv version --short)"
+  if git rev-parse -q --verify "refs/tags/$v" >/dev/null; then tag=""; else tag="--tag $v"; fi
+  mise exec -- git-cliff $tag v2.1.4..HEAD -o CHANGELOG.md
+""", help = "Regenerate CHANGELOG.md from conventional commit titles (git-cliff); unreleased commits get the pyproject version" }
+version-patch = { sequence = [{ cmd = "uv version --bump patch" }, "changelog"], help = "Bump patch version (X.Y.Z+1) and regenerate CHANGELOG.md" }
+version-minor = { sequence = [{ cmd = "uv version --bump minor" }, "changelog"], help = "Bump minor version (X.Y+1.0) and regenerate CHANGELOG.md" }
+version-major = { sequence = [{ cmd = "uv version --bump major" }, "changelog"], help = "Bump major version (X+1.0.0) and regenerate CHANGELOG.md" }
 
 # --- release ---
 # Run 'uv run poe version-patch' (or minor/major) first, then 'uv run poe release'.
@@ -130,12 +149,17 @@ release.shell = """
     exit 1
   fi
   uv run poe test-all
-  git commit -m "chore: release v$version" pyproject.toml uv.lock
+  git commit -m "chore: release v$version" pyproject.toml uv.lock CHANGELOG.md
   git push origin "$branch"
+  # shortcut: the squash-merge title is the only changelog entry (cliff.toml), so it names the first
+  # user-facing commit; split the branch into PRs when more than one change must be listed.
+  first=$(git log origin/main..HEAD --reverse --format=%s | grep -Em1 '^(feat|fix|perf|refactor)' | sed -E 's/ [(]#[0-9]+[)]$//' || true)
+  title="chore: release v$version"
+  if [ -n "$first" ]; then title="$first; release v$version"; fi
   pr_url=$(gh pr create \
     --base main \
     --head "$branch" \
-    --title "release: v$version" \
+    --title "$title" \
     --body "## Release v$version
 
 $(git log origin/main..HEAD --format='- %s' | head -20)
@@ -201,6 +225,7 @@ ignore = ["D", "COM812", "ISC001", "ANN401", "CPY001", "PLR0917"]
 # Standalone maintainer scripts: print output, fixed https URLs, best-effort fetch loop.
 "src/bunny_cdn_sdk/models/**" = ["E501", "N815", "N801", "A003", "PYI", "I001"]
 "tools/**" = ["INP001", "T201", "S310", "BLE001", "C901", "PLR2004", "TRY003", "EM102"]
+".claude/skills/*/scripts/**" = ["INP001", "T201", "S404", "S603", "S607", "PLR2004"]  # skill helper scripts that call git
 "tests/**" = [
     "ANN",       # type annotations not required in tests
     "ARG",       # unused arguments common in handler stubs
