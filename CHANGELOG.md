@@ -5,23 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.0] - 2026-12-21
+
+### Added
+
+- resolve_dns_zone for GET /dnszone/resolve; refresh Bunny API specs
+
 ## [2.9.0] - 2026-12-08
 
 ### Added
 
-- Random suffix and validation for scoped API key names ([#61](https://github.com/yolabingo/bunny-cdn-python-sdk/pull/61))
+- random suffix and validation for scoped API key names ([#61](https://github.com/yolabingo/bunny-cdn-python-sdk/pull/61))
 
 ## [2.8.0] - 2026-12-08
 
 ### Added
 
-- **cli:** Api-key commands for scoped API keys ([#57](https://github.com/yolabingo/bunny-cdn-python-sdk/pull/57))
+- **cli:** api-key commands for scoped API keys ([#57](https://github.com/yolabingo/bunny-cdn-python-sdk/pull/57))
 
 ## [2.7.0] - 2026-12-08
 
 ### Added
 
-- **cli:** Replace typer with cyclopts; JSON input errors, docs command ([#53](https://github.com/yolabingo/bunny-cdn-python-sdk/pull/53))
+- **cli:** replace typer with cyclopts; JSON input errors, docs command ([#53](https://github.com/yolabingo/bunny-cdn-python-sdk/pull/53))
 
 ## [2.6.0] - 2026-12-07
 
@@ -31,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Pass a message to git tag in the release task
+- pass a message to git tag in the release task
 
 ## [2.5.0] - 2026-11-17
 
@@ -52,47 +58,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Breaking:** Replace httpx with httpx2
-- Add Shield/WAF, logging, load balancer and edge rule support
+- **Breaking:** replace httpx with httpx2
+- add Shield/WAF, logging, load balancer and edge rule support
 
 ### Fixed
 
-- **Breaking:** Audit fixes for storage paths, retries, and error handling; overhaul tests
+- **Breaking:** audit fixes for storage paths, retries, and error handling; overhaul tests
 
 ## [2.2.2] - 2026-04-14
 
 ### Changed
 
-- Moar test
+- moar test
 
 ## [2.1.14] - 2026-04-14
 
 ### Changed
 
-- Add README
+- add README
 
 ## [2.1.12] - 2026-04-14
 
 ### Fixed
 
-- Correct base URL from api.bunnycdn.com to api.bunny.net
-- Correct base URL to api.bunny.net, isolate auth env vars in tests
-- Fix api hostname
+- correct base URL from api.bunnycdn.com to api.bunny.net
+- correct base URL to api.bunny.net, isolate auth env vars in tests
+- fix api hostname
 
 ## [2.1.9] - 2026-04-13
 
 ### Fixed
 
-- **tests:** Remove ANSI-sensitive help text assertions
+- **tests:** remove ANSI-sensitive help text assertions
 
 ## [2.1.8] - 2026-04-13
 
 ### Fixed
 
-- **tests:** Disable Rich ANSI output in CliRunner via NO_COLOR env var
+- **tests:** disable Rich ANSI output in CliRunner via NO_COLOR env var
 
 ## [2.1.5] - 2026-04-13
 
+[2.10.0]: https://github.com/yolabingo/bunny-cdn-python-sdk/compare/v2.9.0..v2.10.0
 [2.9.0]: https://github.com/yolabingo/bunny-cdn-python-sdk/compare/v2.8.0..v2.9.0
 [2.8.0]: https://github.com/yolabingo/bunny-cdn-python-sdk/compare/v2.7.1..v2.8.0
 [2.7.0]: https://github.com/yolabingo/bunny-cdn-python-sdk/compare/v2.6.0..v2.7.0
