@@ -5,13 +5,13 @@ This project uses **layered tooling** with clear responsibilities:
 - **`uv`** — Package manager and virtual environments
 - **`poe`** (poethepoet) — Python task orchestration
 - **`prek`** — Pre-commit hooks (file validation, formatting, security, workflow lint)
-- **`mise`** — Pins the tools that are not Python packages: `jactionlint` (and `uv`) in `.mise.toml`
+- **`mise`** — Pins the tools that are not Python packages: `arbitre` (and `uv`) in `.mise.toml`
 - **GitHub Actions** — Thin CI/CD layer that calls `poe`
 
 ## Quick Start
 
 ```bash
-mise install              # jactionlint (prek hook) and uv, at the .mise.toml pins
+mise install              # arbitre (prek hook) and uv, at the .mise.toml pins
 uv run poe install-deps   # Install all dev dependencies and optional extras (incl. CLI)
 uv run poe test-all       # Run all checks: lint (auto-fix) + type + models + pytest
 ```
@@ -150,7 +150,7 @@ Configuration is in `.pre-commit-config.yaml` (pre-commit format, so Dependabot 
 
 **Security / Safety:** `detect-private-key`, `check-merge-conflict`, `no-commit-to-branch` (blocks direct commits to `main`), `uv-audit` (`uv audit --locked` when `uv.lock`/`pyproject.toml` change; needs network, and uv's audit command is still experimental)
 
-**GitHub config:** `check-dependabot`, `check-github-workflows` (schemas), `jactionlint` (workflow lint; `default` profile, config in `.github/jactionlint.yaml`), `zizmor` (Actions security audit, offline; config in `.github/zizmor.yml`). Both accept the 3-day Dependabot cooldown, which matches `exclude-newer`. jactionlint must be on PATH: it is pinned in `.mise.toml` (`mise install`), and CI installs it with `jdx/mise-action`
+**GitHub config:** `check-dependabot`, `check-github-workflows` (schemas), `arbitre` (workflow lint; `default` profile, config in `.github/arbitre.yaml`), `zizmor` (Actions security audit, offline; config in `.github/zizmor.yml`). Both accept the 3-day Dependabot cooldown, which matches `exclude-newer`. arbitre must be on PATH: it is pinned in `.mise.toml` (`mise install`), and CI installs it with `jdx/mise-action`
 
 ```bash
 uv run prek run                # Staged files only (what git hooks run)
@@ -169,7 +169,7 @@ uv run prek install            # Install the git pre-commit hook
 | `publish.yml` | Push of a `v*` tag (CI's `release-tag` job, or `poe release-tag`) | Check the tag is on `main` and matches the version, build, publish to PyPI via OIDC trusted publishing |
 | `api-specs.yml` | Weekly (Monday) and manual | `uv run poe api-specs-check`: fails when Bunny's published specs differ from `docs/apis/`; then run `api-specs` locally |
 
-All actions are pinned to commit SHAs. `jactionlint` (a prek hook) checks the workflows with its `default` profile; `.github/jactionlint.yaml` keeps the Dependabot cooldown at 3 days to match `[tool.uv] exclude-newer`. To update the pins, run `uv run poe deps-bump` (see [Dependency updates](#dependency-updates)). To only see the changes, run `jactionlint update --diff --freeze`.
+All actions are pinned to commit SHAs. `arbitre` (a prek hook) checks the workflows with its `default` profile; `.github/arbitre.yaml` keeps the Dependabot cooldown at 3 days to match `[tool.uv] exclude-newer`. To update the pins, run `uv run poe deps-bump` (see [Dependency updates](#dependency-updates)). To only see the changes, run `arbitre update --diff --freeze`.
 
 ## Repository security settings
 
@@ -212,8 +212,8 @@ Install: https://github.com/astral-sh/uv
 ### `ty` reports `Cannot resolve imported module cyclopts`
 The CLI extra isn't installed. Run `uv run poe install-deps`.
 
-### prek reports `jactionlint` not found
-The jactionlint hook needs the binary on PATH. Run `mise install` (it is pinned in `.mise.toml`).
+### prek reports `arbitre` not found
+The arbitre hook needs the binary on PATH. Run `mise install` (it is pinned in `.mise.toml`).
 
 ### Lock file conflicts
 Take either side of `uv.lock`, then regenerate it without upgrading anything:
