@@ -173,7 +173,7 @@ All actions are pinned to commit SHAs. `jactionlint` (a prek hook) checks the wo
 
 ## Repository security settings
 
-These live in GitHub's settings, not in the repo; this list is the record. Check them with `gh api repos/yolabingo/bunny-cdn-python-sdk` and the endpoints below.
+These live in GitHub's settings, not in the repo; this list is the record. Check them with `gh api repos/yolabingo/bunny-cdn-sdk` and the endpoints below.
 
 | Setting | Value |
 |---|---|

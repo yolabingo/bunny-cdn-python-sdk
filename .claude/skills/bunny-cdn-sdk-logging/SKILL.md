@@ -10,7 +10,7 @@ default. It never adds handlers, never changes levels and never calls `structlog
 Turning it on is always one level change, and doesn't affect any other logging.
 
 Full guide with all recipes:
-https://github.com/yolabingo/bunny-cdn-python-sdk/blob/main/docs/LOGGING.md
+https://github.com/yolabingo/bunny-cdn-sdk/blob/main/docs/LOGGING.md
 
 ## Debugging a failing call
 

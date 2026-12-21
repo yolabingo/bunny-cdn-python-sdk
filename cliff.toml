@@ -61,7 +61,7 @@ commit_preprocessors = [
     # Drop the release note that version-bump PR titles carry.
     { pattern = '[;,] release v[0-9.]+', replace = "" },
     # Link PR numbers from squash-merge titles.
-    { pattern = '\(#(\d+)\)', replace = "([#${1}](https://github.com/yolabingo/bunny-cdn-python-sdk/pull/${1}))" },
+    { pattern = '\(#(\d+)\)', replace = "([#${1}](https://github.com/yolabingo/bunny-cdn-sdk/pull/${1}))" },
 ]
 # Only changes that a user of the SDK or CLI sees. Docs, tests, CI, chores and merges are left out.
 commit_parsers = [
@@ -85,4 +85,4 @@ tag_pattern = "^v[0-9]+"
 
 [remote.github]
 owner = "yolabingo"
-repo = "bunny-cdn-python-sdk"
+repo = "bunny-cdn-sdk"
